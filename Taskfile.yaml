@@ -1,0 +1,40 @@
+# Docs: https://taskfile.dev/#/usage
+version: "3"
+
+tasks:
+  install:
+    cmds:
+      - uv sync
+
+  format:
+    cmds:
+      - uv run ruff format .
+
+  lint:
+    cmds:
+      - uv run ruff check --fix .
+      - uv run ty check .
+
+  test:
+    cmds:
+      - uv run pytest .
+
+  build:
+    cmds:
+      - uv build
+
+  run:
+    cmds:
+      - uv run unjelled {{.CLI_ARGS}}
+
+  run:server:
+    cmds:
+      - uv run unjelled serve {{.CLI_ARGS}}
+
+  docker:build:
+    cmds:
+      - docker build . --tag pylerplate
+
+  docker:run:
+    cmds:
+      - docker compose up --build

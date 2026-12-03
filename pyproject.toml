@@ -1,0 +1,38 @@
+[project]
+name = "unjelled"
+version = "0.1.0"
+description = "A Jellyfin wrapped: one year of watching, as shareable cards"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.128.0",
+    "httpx>=0.28.0",
+    "pydantic>=2.12.5",
+    "python-dotenv>=1.0.0",
+    "typer>=0.19.0",
+    "tzdata>=2024.1",
+    "uvicorn>=0.35.0",
+]
+
+[project.scripts]
+unjelled = "unjelled.cli:cli"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.4.2",
+    "respx>=0.22.0",
+    "ruff>=0.14.11",
+]
+
+[tool.ruff]
+line-length = 120
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/unjelled"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
