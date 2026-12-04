@@ -224,7 +224,7 @@ function clockCard(d, index) {
 /* ---------- 13 roundup ---------- */
 function roundupCard(d, index) {
   const tiles = [
-    ["Hours", d.hours],
+    ["Hours", Math.round(d.hours)],
     ["Viewings", d.viewings],
     ["On the server", d.rank ? `#${d.rank} <span class="small">of ${d.people}</span>` : "—"],
     ["Films unfinished", `${d.unfinished} <span class="small">of ${d.started}</span>`],
