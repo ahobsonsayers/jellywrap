@@ -90,6 +90,10 @@ class Frame:
             for episode in listing:
                 key = (self.canonical(name), episode["season"], episode["episode"], episode["title"].lower())
                 self.series_by_episode.setdefault(key, episode["series_id"])
+        self.movie_index: dict[str, str] = {}
+        for item in self.items.values():
+            if item.type == "Movie":
+                self.movie_index[item.name.lower()] = item.id
 
     def canonical(self, name: str) -> str:
         return self.canonical_series.get(name.lower(), name)
@@ -118,6 +122,13 @@ class Frame:
         title = name[match.end() :].lstrip(" -").lower()
         resolved = self.series_by_name.get(series) or self.series_by_episode.get((series, season, episode, title))
         return (resolved or series, season, episode)
+
+    def library_item(self, item_id: str, name: str) -> Item | None:
+        """The item as it exists now, matching a re-imported film by name."""
+        item = self.items.get(item_id)
+        if item:
+            return item
+        return self.items.get(self.movie_index.get(name.lower(), ""))
 
 
 def _hours(viewings: list[Viewing]) -> float:
@@ -283,49 +294,56 @@ def _my_shows(frame: Frame, mine: list[Viewing]) -> list[dict]:
 
 
 def _my_films(frame: Frame, mine: list[Viewing]) -> dict:
-    best: dict[str, float] = defaultdict(float)
+    films: dict[str, dict] = {}
     for v in mine:
-        if v.item_type == "Movie":
-            best[v.item_id] = max(best[v.item_id], v.seconds)
-    started = [iid for iid in best if (item := frame.item(iid)) and item.runtime]
-    finished = sum(
-        1
-        for iid, seconds in best.items()
-        if (item := frame.item(iid)) and item.runtime and seconds >= 0.85 * item.runtime
-    )
-    spent: dict[str, float] = defaultdict(float)
-    for v in mine:
-        if v.item_type == "Movie":
-            spent[v.item_id] += v.seconds
-    top = sorted(spent.items(), key=lambda kv: -kv[1])[:4]
+        if v.item_type != "Movie":
+            continue
+        item = frame.library_item(v.item_id, v.item_name)
+        # Two live films can share a title ("Mean Girls"); only an unknown id
+        # falls back to the name, so a re-import still reunites.
+        key = item.id if item else v.item_name.lower()
+        entry = films.setdefault(
+            key,
+            {"id": item.id if item else v.item_id, "name": item.name if item else v.item_name, "runtime": item.runtime if item else None, "best": 0.0, "spent": 0.0},
+        )
+        entry["best"] = max(entry["best"], v.seconds)
+        entry["spent"] += v.seconds
+    started = [f for f in films.values() if f["runtime"]]
+    finished = sum(1 for f in started if f["best"] >= 0.85 * f["runtime"])
+    top = sorted(films.values(), key=lambda f: -f["spent"])[:4]
     return {
         "started": len(started),
         "finished": finished,
         "unfinished": len(started) - finished,
-        "top": [{"id": iid, "name": frame.item(iid).name if frame.item(iid) else ""} for iid, _ in top],
+        "top": [{"id": f["id"], "name": f["name"]} for f in top],
     }
 
 
 def _all_films(frame: Frame, viewings: list[Viewing], names: dict, viewer_id: str) -> list[dict]:
-    counts: Counter[str] = Counter()
-    viewers: dict[str, set[str]] = defaultdict(set)
+    films: dict[str, dict] = {}
     for v in viewings:
-        if v.item_type == "Movie":
-            counts[v.item_id] += 1
-            viewers[v.item_id].add(v.user_id)
-    out = []
-    for iid, n in counts.most_common(5):
-        item = frame.item(iid)
-        out.append(
-            {
-                "id": iid,
-                "name": item.name if item else next((v.item_name for v in viewings if v.item_id == iid), ""),
-                "viewings": n,
-                "people": len(viewers[iid]),
-                "you": len({v.user_id for v in viewings if v.item_id == iid and v.user_id == viewer_id}) > 0,
-            }
+        if v.item_type != "Movie":
+            continue
+        item = frame.library_item(v.item_id, v.item_name)
+        key = item.id if item else v.item_name.lower()
+        entry = films.setdefault(
+            key,
+            {"id": key, "name": item.name if item else v.item_name, "viewings": 0, "people": set(), "you": False},
         )
-    return out
+        entry["viewings"] += 1
+        entry["people"].add(v.user_id)
+        entry["you"] = entry["you"] or v.user_id == viewer_id
+    ranked = sorted(films.values(), key=lambda f: -f["viewings"])[:5]
+    return [
+        {
+            "id": f["id"],
+            "name": f["name"],
+            "viewings": f["viewings"],
+            "people": len(f["people"]),
+            "you": f["you"],
+        }
+        for f in ranked
+    ]
 
 
 def _all_shows(frame: Frame, viewings: list[Viewing], viewer_id: str) -> list[dict]:
