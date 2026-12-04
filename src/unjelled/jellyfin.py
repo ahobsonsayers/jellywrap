@@ -76,6 +76,13 @@ class Jellyfin:
                 out[item.id] = item
         return out
 
+    def find_series(self, name: str) -> str | None:
+        body = self._get("/Items", searchTerm=name, IncludeItemTypes="Series", Limit=5, fields="Id")
+        for raw in body.get("Items", []):
+            if raw.get("Name", "").lower() == name.lower():
+                return raw["Id"]
+        return None
+
     def image(self, item_id: str, kind: str = "Primary", max_height: int = 800) -> bytes | None:
         response = self._client.get(f"/Items/{item_id}/Images/{kind}", params={"maxHeight": max_height})
         return response.content if response.status_code == 200 else None

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+import re
 import statistics
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta
@@ -56,18 +58,54 @@ class Frame:
         self.items: dict[str, Item] = store.items()
         self.users: list[User] = store.users()
         self.meta = store.meta()
+
         self.viewings: list[Viewing] = group_viewings(self.plays)
+        # An episode is identified by where it sits in its series, not by its
+        # ItemId, because a re-import gives the file a new one. The log writes the
+        # show name itself and metadata writes SeriesName, so the two are folded
+        # to one spelling or a single show splits into two rows.
+        self.canonical_series: dict[str, str] = {}
+        for item in self.items.values():
+            if item.series_name:
+                self.canonical_series.setdefault(item.series_name.lower(), item.series_name)
+        for name in json.loads(self.meta.get("series_ids", "{}")):
+            self.canonical_series.setdefault(name.lower(), name)
+        # A name that maps to more than one series ("Ghosts" UK and US) cannot
+        # resolve to either of them, or a re-import lands on the wrong show.
+        ids_by_name: dict[str, set[str]] = defaultdict(set)
+        for item in self.items.values():
+            if item.series_name and item.series_id:
+                ids_by_name[self.canonical(item.series_name)].add(item.series_id)
+        for name, series_id in json.loads(self.meta.get("series_ids", "{}")).items():
+            ids_by_name[self.canonical(name)].add(series_id)
+        self.series_by_name = {name: next(iter(ids)) for name, ids in ids_by_name.items() if len(ids) == 1}
+
+    def canonical(self, name: str) -> str:
+        return self.canonical_series.get(name.lower(), name)
 
     def series_of(self, item_id: str, fallback: str) -> tuple[str, str | None]:
         item = self.items.get(item_id)
         if item and item.series_id:
-            return item.series_name or fallback, item.series_id
-        if " - " in fallback:
-            return fallback.split(" - ")[0], None
-        return fallback, None
+            return self.canonical(item.series_name or fallback), item.series_id
+        match = EPISODE_NAME.match(fallback)
+        name = match["series"] if match else fallback.split(" - ")[0]
+        name = self.canonical(name)
+        return name, self.series_by_name.get(name)
 
     def item(self, item_id: str) -> Item | None:
         return self.items.get(item_id)
+
+    def episode_key(self, item_id: str, name: str) -> tuple[str, int, int] | None:
+        item = self.items.get(item_id)
+        if item and item.season is not None and item.episode is not None:
+            return (item.series_id or self.canonical(item.series_name or name), item.season, item.episode)
+        match = EPISODE_NAME.match(name)
+        if not match:
+            return None
+        series = self.canonical(match["series"])
+        season, episode = int(match["season"]), int(match["episode"])
+        resolved = self.series_by_name.get(series)
+        return (resolved or series, season, episode)
 
 
 def _hours(viewings: list[Viewing]) -> float:
@@ -88,6 +126,9 @@ def _sessions(viewings: list[Viewing], viewer_id: str) -> list[dict]:
             current = {"start": v.first, "end": end, "seconds": v.seconds, "items": [v]}
             out.append(current)
     return out
+
+
+EPISODE_NAME = re.compile(r"^(?P<series>.+?) - s(?P<season>\d+)e(?P<episode>\d+)")
 
 
 def wrapped(store: Store, viewer_id: str, period: str, tz_name: str = "Europe/London") -> dict:
@@ -220,15 +261,13 @@ def _my_shows(frame: Frame, mine: list[Viewing]) -> list[dict]:
         if v.item_type != "Episode":
             continue
         name, sid = frame.series_of(v.item_id, v.item_name)
-        episodes[name].add(v.item_id)
+        episodes[name].add(frame.episode_key(v.item_id, v.item_name) or v.item_id)
         if sid:
             series_ids[name] = sid
-    out = []
-    for name, ids in sorted(episodes.items(), key=lambda kv: -len(kv[1]))[:5]:
-        # Removed episodes were watched, but they are not part of the show any more.
-        watched = len({i for i in ids if i in frame.items})
-        out.append({"name": name, "episodes": watched, "series_id": series_ids.get(name)})
-    return out
+    return [
+        {"name": name, "episodes": len(keys), "series_id": series_ids.get(name)}
+        for name, keys in sorted(episodes.items(), key=lambda kv: -len(kv[1]))[:5]
+    ]
 
 
 def _my_films(frame: Frame, mine: list[Viewing]) -> dict:
@@ -285,28 +324,25 @@ def _all_shows(frame: Frame, viewings: list[Viewing], viewer_id: str) -> list[di
         if v.item_type != "Episode":
             continue
         name, sid = frame.series_of(v.item_id, v.item_name)
-        if frame.item(v.item_id):
-            episodes[name].add(v.item_id)
+        episodes[name].add(frame.episode_key(v.item_id, v.item_name) or v.item_id)
         people[name].add(v.user_id)
         if sid:
             series_ids[name] = sid
     ranked = sorted(people, key=lambda n: (-len(people[n]), -len(episodes[n])))[:5]
     out = []
     for name in ranked:
-        watched = len(episodes[name])
         out.append(
             {
                 "name": name,
                 "people": len(people[name]),
-                "episodes": watched,
+                "episodes": len(episodes[name]),
                 "series_id": series_ids.get(name),
                 "you_episodes": len(
                     {
-                        v.item_id
+                        frame.episode_key(v.item_id, v.item_name) or v.item_id
                         for v in viewings
                         if v.user_id == viewer_id
                         and v.item_type == "Episode"
-                        and frame.item(v.item_id)
                         and frame.series_of(v.item_id, v.item_name)[0] == name
                     }
                 ),
@@ -316,10 +352,11 @@ def _all_shows(frame: Frame, viewings: list[Viewing], viewer_id: str) -> list[di
 
 
 def _leaders(frame: Frame, mine: list[Viewing], viewings: list[Viewing], names: dict, viewer_id: str) -> list[dict]:
-    counts: dict[str, set[str]] = defaultdict(set)
+    counts: dict[str, set] = defaultdict(set)
     for v in viewings:
-        if v.item_type == "Episode" and frame.item(v.item_id):
-            counts[v.user_id].add(v.item_id)
+        if v.item_type != "Episode":
+            continue
+        counts[v.user_id].add(frame.episode_key(v.item_id, v.item_name) or v.item_id)
     ranked = sorted(counts.items(), key=lambda kv: -len(kv[1]))[:5]
     return [
         {"name": names.get(uid, "?"), "episodes": len(ids), "you": uid == viewer_id}
