@@ -24,8 +24,7 @@ def ingest() -> None:
     report = run_ingest(settings, progress=lambda m: typer.echo(f"  {m}"))
     typer.echo(
         f"{report.plays} plays -> {report.viewings} viewings, "
-        f"{report.items} items ({report.unresolved} rows on missing items), "
-        f"{report.series} series totals -> {report.path}"
+        f"{report.items} items ({report.unresolved} rows on missing items) -> {report.path}"
     )
 
 

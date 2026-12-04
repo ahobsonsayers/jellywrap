@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import statistics
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta
@@ -57,7 +56,6 @@ class Frame:
         self.items: dict[str, Item] = store.items()
         self.users: list[User] = store.users()
         self.meta = store.meta()
-        self.series_totals: dict[str, int] = json.loads(self.meta.get("series_totals", "{}"))
         self.viewings: list[Viewing] = group_viewings(self.plays)
 
     def series_of(self, item_id: str, fallback: str) -> tuple[str, str | None]:
@@ -227,11 +225,9 @@ def _my_shows(frame: Frame, mine: list[Viewing]) -> list[dict]:
             series_ids[name] = sid
     out = []
     for name, ids in sorted(episodes.items(), key=lambda kv: -len(kv[1]))[:5]:
-        sid = series_ids.get(name)
-        run = frame.series_totals.get(sid) if sid else None
         # Removed episodes were watched, but they are not part of the show any more.
         watched = len({i for i in ids if i in frame.items})
-        out.append({"name": name, "watched": watched, "run": run, "series_id": sid})
+        out.append({"name": name, "episodes": watched, "series_id": series_ids.get(name)})
     return out
 
 
@@ -297,16 +293,13 @@ def _all_shows(frame: Frame, viewings: list[Viewing], viewer_id: str) -> list[di
     ranked = sorted(people, key=lambda n: (-len(people[n]), -len(episodes[n])))[:5]
     out = []
     for name in ranked:
-        sid = series_ids.get(name)
-        run = frame.series_totals.get(sid) if sid else None
         watched = len(episodes[name])
         out.append(
             {
                 "name": name,
                 "people": len(people[name]),
                 "episodes": watched,
-                "run": run,
-                "series_id": sid,
+                "series_id": series_ids.get(name),
                 "you_episodes": len(
                     {
                         v.item_id

@@ -112,9 +112,9 @@ function genresCard(d, index) {
 
 /* ---------- 05 your shows ---------- */
 function myShowsCard(d, index) {
+  const max = Math.max(...d.map((s) => s.episodes), 1);
   const rows = d.map((s) => {
-    const ratio = s.run ? s.watched / s.run : 0;
-    return `<div class="prow">${img(s.series_id)}<div class="pcol"><div class="hd"><div class="nm">${esc(s.name)}</div><div class="vl">${s.run ? `<b>${s.watched}</b> of ${s.run}` : `<b>${s.watched}</b> episodes`}</div></div><div class="bar"><i style="width:${pct(ratio)}"></i></div></div></div>`;
+    return `<div class="prow">${img(s.series_id)}<div class="pcol"><div class="hd"><div class="nm">${esc(s.name)}</div><div class="vl"><b>${s.episodes}</b> ${s.episodes === 1 ? "episode" : "episodes"}</div></div><div class="bar"><i style="width:${pct(s.episodes / max)}"></i></div></div></div>`;
   }).join("");
   return frame("shows", index, `${head("shows · " + d.periodLabel, index)}<div class="mid"><div class="kicker">Episodes watched</div><div class="rows">${rows || '<div class="empty">No series watched in this period.</div>'}</div></div>`);
 }
@@ -146,16 +146,17 @@ function allFilmsCard(d, index) {
 
 /* ---------- 08 all shows ---------- */
 function allShowsCard(d, index) {
+  const maxPeople = Math.max(...d.map((s) => s.people), 1);
+  const maxEpisodes = Math.max(...d.map((s) => s.episodes), 1);
   const rows = d.map((s) => {
-    const runRatio = s.run ? s.episodes / s.run : 0;
     return `<div class="prow">${img(s.series_id)}<div class="pcol">
       <div class="nm">${esc(s.name)}</div>
       <div class="youline${s.you_episodes ? "" : " no"}">${s.you_episodes ? `You watched <b>${s.you_episodes} episodes</b>` : "You did not watch this"}</div>
-      <div class="mb people"><div class="ml">People</div><div class="track"><i style="width:${pct(s.people / (d.peopleTotal || 1))}"></i></div><div class="mv">${s.people} of ${d.peopleTotal || "?"}</div></div>
-      <div class="mb eps"><div class="ml">Episodes</div><div class="track"><i style="width:${pct(runRatio || 0.5)}"></i></div><div class="mv">${s.run ? `${s.episodes} of ${s.run}` : s.episodes}</div></div>
+      <div class="mb people"><div class="ml">People</div><div class="track"><i style="width:${pct(s.people / maxPeople)}"></i></div><div class="mv">${s.people}</div></div>
+      <div class="mb eps"><div class="ml">Episodes</div><div class="track"><i style="width:${pct(s.episodes / maxEpisodes)}"></i></div><div class="mv">${s.episodes}</div></div>
     </div></div>`;
   }).join("");
-  return frame("all-shows", index, `${head("All users · shows · " + d.periodLabel, index)}<div class="mid"><div class="kicker">Ordered by people watching</div><div class="rows">${rows || '<div class="empty">Nothing watched.</div>'}</div><div class="legendrow"><div><b>People</b> = how many watched any</div><div><b>Episodes</b> = share of the run watched</div></div></div>`);
+  return frame("all-shows", index, `${head("All users · shows · " + d.periodLabel, index)}<div class="mid"><div class="kicker">Ordered by people watching</div><div class="rows">${rows || '<div class="empty">Nothing watched.</div>'}</div><div class="legendrow"><div><b>People</b> = how many watched any</div><div><b>Episodes</b> = how many were watched</div></div></div>`);
 }
 
 /* ---------- 09 leaders ---------- */

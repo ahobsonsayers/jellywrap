@@ -76,17 +76,6 @@ class Jellyfin:
                 out[item.id] = item
         return out
 
-    def episode_total(self, series_id: str) -> int:
-        body = self._get(
-            "/Items",
-            ParentId=series_id,
-            Recursive="true",
-            IncludeItemTypes="Episode",
-            Limit=1000,
-            fields="Id",
-        )
-        return int(body.get("TotalRecordCount", len(body.get("Items", []))))
-
     def image(self, item_id: str, kind: str = "Primary", max_height: int = 800) -> bytes | None:
         response = self._client.get(f"/Items/{item_id}/Images/{kind}", params={"maxHeight": max_height})
         return response.content if response.status_code == 200 else None

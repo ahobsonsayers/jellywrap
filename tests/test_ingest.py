@@ -17,9 +17,6 @@ class FakeJellyfin:
     def items(self, ids):
         return {}
 
-    def episode_total(self, series_id):
-        return 0
-
     def server_name(self):
         return "fake"
 

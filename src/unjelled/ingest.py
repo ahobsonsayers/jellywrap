@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import os
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -14,8 +13,6 @@ from .settings import Settings
 from .store import Store
 from .viewings import group_viewings
 
-MIN_SERIES_EPISODES = 3
-
 
 @dataclass
 class IngestReport:
@@ -23,7 +20,6 @@ class IngestReport:
     viewings: int
     items: int
     unresolved: int
-    series: int
     path: Path
 
 
@@ -44,24 +40,9 @@ def ingest(
     say(f"reading metadata for {len(ids)} items")
     items = jf.items(ids)
 
-    # Series totals for the shows cards, only for series watched enough to matter.
-    by_series: dict[str, set[str]] = {}
-    for item in items.values():
-        if item.series_id:
-            by_series.setdefault(item.series_id, set()).add(item.id)
-    series_totals: dict[str, int] = {}
-    for series_id, episodes in by_series.items():
-        if len(episodes) >= MIN_SERIES_EPISODES:
-            try:
-                series_totals[series_id] = jf.episode_total(series_id)
-            except Exception:  # noqa: BLE001, S112 - a missing series must not fail the ingest
-                continue
-    say(f"read {len(series_totals)} series totals")
-
     meta = {
         "ingested_at": datetime.now(UTC).isoformat(),
         "server_name": jf.server_name(),
-        "series_totals": json.dumps(series_totals),
     }
 
     tmp = settings.db_path.with_name("cache.tmp.db")
@@ -79,6 +60,5 @@ def ingest(
         viewings=len(group_viewings(plays)),
         items=len(items),
         unresolved=unresolved,
-        series=len(series_totals),
         path=settings.db_path,
     )
