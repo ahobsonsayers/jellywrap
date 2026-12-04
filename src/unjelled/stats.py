@@ -304,7 +304,7 @@ def _my_films(frame: Frame, mine: list[Viewing]) -> dict:
         key = item.id if item else v.item_name.lower()
         entry = films.setdefault(
             key,
-            {"id": item.id if item else v.item_id, "name": item.name if item else v.item_name, "runtime": item.runtime if item else None, "best": 0.0, "spent": 0.0},
+            {"id": item.id if item else "", "name": item.name if item else v.item_name, "runtime": item.runtime if item else None, "best": 0.0, "spent": 0.0},
         )
         entry["best"] = max(entry["best"], v.seconds)
         entry["spent"] += v.seconds
@@ -328,7 +328,7 @@ def _all_films(frame: Frame, viewings: list[Viewing], names: dict, viewer_id: st
         key = item.id if item else v.item_name.lower()
         entry = films.setdefault(
             key,
-            {"id": key, "name": item.name if item else v.item_name, "viewings": 0, "people": set(), "you": False},
+            {"id": item.id if item else "", "name": item.name if item else v.item_name, "viewings": 0, "people": set(), "you": False},
         )
         entry["viewings"] += 1
         entry["people"].add(v.user_id)

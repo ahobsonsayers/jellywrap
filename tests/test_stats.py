@@ -138,3 +138,4 @@ def test_all_films_keeps_a_title_for_an_unknown_id(tmp_path):
     store.replace(plays, [User("u1", "alex")], {}, {})
     films = wrapped(store, "u1", "2026")["cards"]["all_films"]
     assert films[0]["name"] == "The Invite"
+    assert films[0]["id"] == ""
