@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>unjelled</title>
+<link rel="stylesheet" href="/cards.css">
+</head>
+<body>
+<header class="bar">
+  <div class="brand">unjelled</div>
+  <label class="pick">User
+    <select id="user"></select>
+  </label>
+  <label class="pick">Period
+    <select id="period"></select>
+  </label>
+  <button id="export" class="btn">Export pack</button>
+  <span id="status" class="status"></span>
+</header>
+
+<main id="deck" class="deck" aria-live="polite"></main>
+
+<script src="/vendor/html-to-image.js"></script>
+<script src="/vendor/jszip.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>
