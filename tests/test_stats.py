@@ -71,3 +71,18 @@ def test_a_name_shared_by_two_series_does_not_resolve_to_the_wrong_one(tmp_path)
     frame = Frame(store, ZoneInfo("Europe/London"))
     assert "Ghosts" not in frame.series_by_name
     assert frame.episode_key("dead", "Ghosts - s01e03 - Happy Death Day") == ("Ghosts", 1, 3)
+
+
+def test_reimport_of_an_ambiguous_show_uses_the_episode_title_to_resolve(tmp_path):
+    from unjelled.model import Item
+
+    store = Store(tmp_path / "i.db")
+    library = {
+        "uk1": Item("uk1", "Episode", "Happy Death Day", series_id="uk", series_name="Ghosts", season=1, episode=3),
+        "us1": Item("us1", "Episode", "Viking Funeral", series_id="us", series_name="Ghosts", season=1, episode=3),
+    }
+    store.replace([], [User("u1", "alex")], library, {})
+    frame = Frame(store, ZoneInfo("Europe/London"))
+    assert frame.episode_key("uk1", "Happy Death Day") == ("uk", 1, 3)
+    assert frame.episode_key("dead", "Ghosts - s01e03 - Happy Death Day") == ("uk", 1, 3)
+    assert frame.episode_key("dead", "Ghosts - s01e03 - Unknown Title") == ("Ghosts", 1, 3)

@@ -62,10 +62,30 @@ def ingest(
             series_ids[name] = series_id
     say(f"looked up {len(series_ids)} series by name")
 
+    # Only a name shared by two series needs help: the episode title tells a
+    # re-imported file which of them it belongs to.
+    ids_by_name: dict[str, set[str]] = {}
+    for item in items.values():
+        if item.series_name and item.series_id:
+            ids_by_name.setdefault(item.series_name, set()).add(item.series_id)
+    shared: dict[str, list[dict]] = {}
+    for name, ids in ids_by_name.items():
+        if len(ids) < 2:
+            continue
+        listing: list[dict] = []
+        for series_id in sorted(ids):
+            try:
+                listing.extend({"series_id": series_id, **e} for e in jf.series_episodes(series_id))
+            except Exception:  # noqa: BLE001, S112 - a poster tie-break is not worth failing the ingest
+                continue
+        shared[name] = listing
+    say(f"read {len(shared)} ambiguous series")
+
     meta = {
         "ingested_at": datetime.now(UTC).isoformat(),
         "server_name": jf.server_name(),
         "series_ids": json.dumps(series_ids),
+        "shared_series": json.dumps(shared),
     }
 
     tmp = settings.db_path.with_name("cache.tmp.db")

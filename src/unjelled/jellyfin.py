@@ -83,6 +83,21 @@ class Jellyfin:
                 return raw["Id"]
         return None
 
+    def series_episodes(self, series_id: str) -> list[dict]:
+        body = self._get(
+            "/Items",
+            ParentId=series_id,
+            Recursive="true",
+            IncludeItemTypes="Episode",
+            Limit=2000,
+            fields="IndexNumber,ParentIndexNumber",
+        )
+        return [
+            {"id": raw["Id"], "season": raw["ParentIndexNumber"], "episode": raw["IndexNumber"], "title": raw.get("Name", "")}
+            for raw in body.get("Items", [])
+            if raw.get("ParentIndexNumber") is not None and raw.get("IndexNumber") is not None
+        ]
+
     def image(self, item_id: str, kind: str = "Primary", max_height: int = 800) -> bytes | None:
         response = self._client.get(f"/Items/{item_id}/Images/{kind}", params={"maxHeight": max_height})
         return response.content if response.status_code == 200 else None

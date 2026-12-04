@@ -79,6 +79,17 @@ class Frame:
         for name, series_id in json.loads(self.meta.get("series_ids", "{}")).items():
             ids_by_name[self.canonical(name)].add(series_id)
         self.series_by_name = {name: next(iter(ids)) for name, ids in ids_by_name.items() if len(ids) == 1}
+        # When a name is shared, the episode title breaks the tie: two shows called
+        # "Ghosts" rarely use the same title at the same position.
+        self.series_by_episode: dict[tuple[str, int, int, str], str] = {}
+        for item in self.items.values():
+            if item.series_name and item.series_id and item.season is not None and item.episode is not None:
+                key = (self.canonical(item.series_name), item.season, item.episode, item.name.lower())
+                self.series_by_episode.setdefault(key, item.series_id)
+        for name, listing in json.loads(self.meta.get("shared_series", "{}")).items():
+            for episode in listing:
+                key = (self.canonical(name), episode["season"], episode["episode"], episode["title"].lower())
+                self.series_by_episode.setdefault(key, episode["series_id"])
 
     def canonical(self, name: str) -> str:
         return self.canonical_series.get(name.lower(), name)
@@ -104,7 +115,8 @@ class Frame:
             return None
         series = self.canonical(match["series"])
         season, episode = int(match["season"]), int(match["episode"])
-        resolved = self.series_by_name.get(series)
+        title = name[match.end() :].lstrip(" -").lower()
+        resolved = self.series_by_name.get(series) or self.series_by_episode.get((series, season, episode, title))
         return (resolved or series, season, episode)
 
 
