@@ -1,0 +1,45 @@
+# unjelled
+
+A Jellyfin wrapped: one year of one person's watching, as 16 shareable cards plus a PNG/ZIP export. Runs on localhost only, no auth.
+
+## Run
+
+```bash
+set -a && . ./.env && set +a     # Jellyfin URL/key, TMDB key, TZ
+uv run unjelled ingest           # rebuilds data/cache.db over the admin API
+uv run unjelled serve --port 8899  # port 8000 is free; 8765 is another service
+uv run pytest -q
+uv run ruff check src tests
+```
+
+`?user=<name>&period=YYYY&only=N` on the page renders one user, one year, one card — that is how cards are screenshotted.
+
+## Layout
+
+- `src/unjelled/viewings.py` — the viewing rule. Duration decisions live only here.
+- `src/unjelled/stats.py` — every number on every card, as pure functions.
+- `src/unjelled/jellyfin.py`, `store.py`, `ingest.py` — API client, SQLite cache, rebuild.
+- `src/unjelled/tmdb.py` — actor portraits only (Jellyfin's person-image endpoints 404 on this server).
+- `src/unjelled/web/` — `app.js` builds all cards, `cards.css` styles them, `vendor/` holds `html-to-image` and `jszip`.
+
+## Rules that keep the numbers honest
+
+- Play durations are wall-clock, so they overstate media time by about a third. A viewing is capped once at `runtime × 1.02`.
+- Rows of the same (user, item) less than 30 days apart are one viewing.
+- Episodes are identified by (series id, season, number), never `ItemId`: a re-imported file gets a new id. A show name shared by two series resolves by episode title, fed by ingest's `shared_series` meta.
+- Films key on the live library id, falling back to the lowercased title for retired ids. `film_ids` recovers posters for those.
+- Counts are uniques: distinct films, distinct episodes, distinct people. Only card 11's second bar counts plays, and it says so.
+- Other users are masked to two letters each end (`al***ex`). The selected user is "You" in accent colour.
+- The personality on card 15 comes from the viewing age band, not from what the viewer watched. Three characters per band, picked by a stable hash of the user id.
+- Every card sentence is computed from stats. No hand-written claims about a person.
+
+## Frontend notes
+
+- Cards are 1080×1350, rendered scaled to 720 wide.
+- Card CSS is scoped with `[data-card="<name>"]`, not a class: `frame()` sets `data-card`, never a matching class.
+- Gradient text needs `padding-bottom` or descenders (j, g, y) are clipped.
+- `TOTAL = 16` in `app.js` drives the `NN / 16` stamp; adding a card means bumping it and the indices in the `render()` array.
+
+## Config
+
+Environment only, loaded from `.env` (gitignored, mode 600): `UNJELLED_JELLYFIN_URL`, `UNJELLED_JELLYFIN_KEY`, `UNJELLED_TMDB_KEY`, `UNJELLED_TZ`. Never print, log or copy a key value, and never send one to the browser.

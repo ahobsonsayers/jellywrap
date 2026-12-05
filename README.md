@@ -1,6 +1,6 @@
 # unjelled
 
-A Jellyfin wrapped: one year of watching, as thirteen shareable cards.
+A Jellyfin wrapped: one year of watching, as sixteen shareable cards.
 
 Reads the Playback Reporting plugin's table over the admin API, repairs the
 numbers (wall-clock durations capped at runtime, rewind fragments merged,
