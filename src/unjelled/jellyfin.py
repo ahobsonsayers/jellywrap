@@ -14,7 +14,7 @@ PLAYBACK_SQL = (
     "select DateCreated, UserId, ItemId, ItemType, ItemName, ClientName, DeviceName, PlayDuration "
     "from PlaybackActivity order by DateCreated"
 )
-ITEM_FIELDS = "Genres,People,SeriesId,SeriesName,RunTimeTicks,IndexNumber,ParentIndexNumber"
+ITEM_FIELDS = "Genres,People,SeriesId,SeriesName,RunTimeTicks,IndexNumber,ParentIndexNumber,ProductionYear"
 CHUNK = 100
 
 
@@ -98,6 +98,25 @@ class Jellyfin:
             if raw.get("ParentIndexNumber") is not None and raw.get("IndexNumber") is not None
         ]
 
+    def movies(self) -> list[dict[str, str]]:
+        out: list[dict[str, str]] = []
+        start = 0
+        while True:
+            body = self._get(
+                "/Items",
+                Recursive="true",
+                IncludeItemTypes="Movie",
+                Fields="",
+                EnableImages="false",
+                StartIndex=start,
+                Limit=1000,
+            )
+            page = body.get("Items", [])
+            out.extend({"id": raw["Id"], "name": raw.get("Name", "")} for raw in page)
+            if len(page) < 1000:
+                return out
+            start += 1000
+
     def image(self, item_id: str, kind: str = "Primary", max_height: int = 800) -> bytes | None:
         response = self._client.get(f"/Items/{item_id}/Images/{kind}", params={"maxHeight": max_height})
         return response.content if response.status_code == 200 else None
@@ -111,7 +130,9 @@ def _parse_utc(value: str) -> datetime:
 def _to_item(raw: dict[str, Any]) -> Item:
     ticks = raw.get("RunTimeTicks") or 0
     people = tuple(
-        (p.get("Name", ""), p.get("Type", "")) for p in (raw.get("People") or []) if p.get("Name")
+        (p.get("Name", ""), p.get("Type", ""), p.get("Id", ""), p.get("Role", ""))
+        for p in (raw.get("People") or [])
+        if p.get("Name")
     )
     return Item(
         id=raw["Id"],
@@ -122,6 +143,7 @@ def _to_item(raw: dict[str, Any]) -> Item:
         runtime=ticks / 1e7 if ticks else None,
         season=raw.get("ParentIndexNumber"),
         episode=raw.get("IndexNumber"),
+        year=raw.get("ProductionYear"),
         genres=tuple(raw.get("Genres") or ()),
         people=people,
         resolved=True,

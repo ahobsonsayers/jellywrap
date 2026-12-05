@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import re
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -81,11 +82,30 @@ def ingest(
         shared[name] = listing
     say(f"read {len(shared)} ambiguous series")
 
+    # A film re-imported under a new id keeps its old ItemId in the log, so the
+    # only way back to its poster is the title. Two films can share one, and
+    # then neither is safe to pick.
+    retired = {p.item_name.lower(): p.item_name for p in plays if p.item_type == "Movie" and p.item_id not in items}
+    film_ids: dict[str, str] = {}
+    if retired:
+        try:
+            library = jf.movies()
+        except Exception:  # noqa: BLE001 - a poster is not worth failing the ingest
+            library = []
+        seen = Counter(movie["name"].lower() for movie in library)
+        film_ids = {
+            movie["name"].lower(): movie["id"]
+            for movie in library
+            if seen[movie["name"].lower()] == 1 and movie["name"].lower() in retired
+        }
+    say(f"matched {len(film_ids)} retired films by title")
+
     meta = {
         "ingested_at": datetime.now(UTC).isoformat(),
         "server_name": jf.server_name(),
         "series_ids": json.dumps(series_ids),
         "shared_series": json.dumps(shared),
+        "film_ids": json.dumps(film_ids),
     }
 
     tmp = settings.db_path.with_name("cache.tmp.db")

@@ -22,8 +22,9 @@ class Item:
     runtime: float | None = None
     season: int | None = None
     episode: int | None = None
+    year: int | None = None
     genres: tuple[str, ...] = ()
-    people: tuple[tuple[str, str], ...] = ()
+    people: tuple[tuple[str, str, str, str], ...] = ()
     resolved: bool = True
 
 

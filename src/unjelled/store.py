@@ -34,6 +34,7 @@ create table if not exists items (
     runtime real,
     season integer,
     episode integer,
+    year integer,
     genres text,
     people text,
     resolved integer not null default 0
@@ -48,6 +49,10 @@ class Store:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self._conn() as conn:
             conn.executescript(SCHEMA)
+            # A cache from before release years were stored gains the column.
+            cols = {r["name"] for r in conn.execute("pragma table_info(items)")}
+            if "year" not in cols:
+                conn.execute("alter table items add column year integer")
 
     @contextmanager
     def _conn(self):
@@ -77,8 +82,8 @@ class Store:
             )
             conn.executemany("insert into users (id,name) values (?,?)", [(u.id, u.name) for u in users])
             conn.executemany(
-                "insert into items (id,type,name,series_id,series_name,runtime,season,episode,genres,people,resolved) "
-                "values (?,?,?,?,?,?,?,?,?,?,?)",
+                "insert into items (id,type,name,series_id,series_name,runtime,season,episode,year,genres,people,resolved) "
+                "values (?,?,?,?,?,?,?,?,?,?,?,?)",
                 [
                     (
                         i.id,
@@ -89,6 +94,7 @@ class Store:
                         i.runtime,
                         i.season,
                         i.episode,
+                        i.year,
                         json.dumps(list(i.genres)),
                         json.dumps(list(i.people)),
                         1 if i.resolved else 0,
@@ -138,8 +144,12 @@ class Store:
                 runtime=r["runtime"],
                 season=r["season"],
                 episode=r["episode"],
+                year=r["year"],
                 genres=tuple(json.loads(r["genres"] or "[]")),
-                people=tuple(tuple(p) for p in json.loads(r["people"] or "[]")),
+                people=tuple(
+                (p[0], p[1], p[2] if len(p) > 2 else "", p[3] if len(p) > 3 else "")
+                for p in json.loads(r["people"] or "[]")
+            ),
                 resolved=bool(r["resolved"]),
             )
             for r in rows

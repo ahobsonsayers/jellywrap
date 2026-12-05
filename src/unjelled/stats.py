@@ -232,10 +232,10 @@ def _cast(frame: Frame, mine: list[Viewing]) -> dict:
         if not item:
             continue
         title = item.series_id or item.id
-        for name, role in item.people:
-            if role == "Actor":
+        for name, kind, _person, _role in item.people:
+            if kind == "Actor":
                 actors[name].add(title)
-            elif role == "Director":
+            elif kind == "Director":
                 directors[name].add(title)
     ranked = sorted(actors.items(), key=lambda kv: (-len(kv[1]), kv[0]))
     runner = sorted(directors.items(), key=lambda kv: (-len(kv[1]), kv[0]))[:1]
@@ -245,7 +245,7 @@ def _cast(frame: Frame, mine: list[Viewing]) -> dict:
             item = frame.item(v.item_id)
             if not item:
                 continue
-            if any(n == ranked[0][0] for n, role in item.people if role == "Actor"):
+            if any(n == ranked[0][0] for n, kind, _person, _role in item.people if kind == "Actor"):
                 pid = item.series_id or item.id
                 if pid not in posters:
                     posters.append(pid)
