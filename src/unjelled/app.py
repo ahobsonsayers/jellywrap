@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
@@ -12,6 +13,7 @@ from .jellyfin import Jellyfin
 from .settings import Settings
 from .stats import wrapped
 from .store import Store
+from .tmdb import Tmdb
 
 WEB = Path(__file__).parent / "web"
 
@@ -78,6 +80,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         blob = jf.image(item_id, kind)
         if not blob:
             raise HTTPException(404, "no image")
+        cfg.image_dir.mkdir(parents=True, exist_ok=True)
+        cached.write_bytes(blob)
+        return FileResponse(cached)
+
+    @app.get("/face.jpg")
+    def face(name: str) -> FileResponse:
+        cfg = configure()
+        cached = cfg.image_dir / f"face-{hashlib.sha1(name.lower().encode()).hexdigest()[:16]}.jpg"
+        if cached.exists():
+            return FileResponse(cached)
+        blob = Tmdb(cfg.tmdb_key).portrait(name) if cfg.tmdb_key else None
+        if not blob:
+            raise HTTPException(404, "no portrait")
         cfg.image_dir.mkdir(parents=True, exist_ok=True)
         cached.write_bytes(blob)
         return FileResponse(cached)
