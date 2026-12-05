@@ -3,7 +3,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from unjelled.model import Play, User
-from unjelled.stats import Frame, wrapped
+from unjelled.stats import Frame, mask, wrapped
 from unjelled.store import Store
 
 
@@ -34,9 +34,7 @@ def test_film_reimported_under_a_new_id_is_still_yours(tmp_path):
 
     store = Store(tmp_path / "f.db")
     library = Item("new", "Movie", "Superman", runtime=7200)
-    plays = [
-        Play(datetime(2026, 3, 1, tzinfo=UTC), "u1", "old", "Movie", "Superman", "Kodi", "TV", 7000, None)
-    ]
+    plays = [Play(datetime(2026, 3, 1, tzinfo=UTC), "u1", "old", "Movie", "Superman", "Kodi", "TV", 7000, None)]
     store.replace(plays, [User("u1", "alex")], {"new": library}, {})
     films = wrapped(store, "u1", "2026")["cards"]["all_films"]
     assert films[0]["name"] == "Superman"
@@ -47,7 +45,9 @@ def test_specials_with_season_zero_keep_a_key(tmp_path):
     from unjelled.model import Item
 
     store = Store(tmp_path / "s.db")
-    library = Item("spec", "Episode", "Heart of Archness (2)", series_id="s1", series_name="Archer", season=0, episode=5)
+    library = Item(
+        "spec", "Episode", "Heart of Archness (2)", series_id="s1", series_name="Archer", season=0, episode=5
+    )
     store.replace([], [User("u1", "alex")], {"spec": library}, {})
     frame = Frame(store, ZoneInfo("Europe/London"))
     assert frame.episode_key("spec", "Heart of Archness (2)") == ("s1", 0, 5)
@@ -114,7 +114,7 @@ def test_one_film_watched_under_two_retired_ids_counts_once(tmp_path):
     store.replace(plays, [User("u1", "alex")], {}, {})
     films = wrapped(store, "u1", "2026")["cards"]["all_films"]
     assert len(films) == 1
-    assert films[0]["viewings"] == 2
+    assert films[0]["people"] == 1
 
 
 def test_reimport_of_an_ambiguous_show_uses_the_episode_title_to_resolve(tmp_path):
@@ -139,3 +139,189 @@ def test_all_films_keeps_a_title_for_an_unknown_id(tmp_path):
     films = wrapped(store, "u1", "2026")["cards"]["all_films"]
     assert films[0]["name"] == "The Invite"
     assert films[0]["id"] == ""
+
+
+def test_rank_shows_the_viewer_after_a_gap_when_they_are_fifth(tmp_path):
+    from unjelled.stats import _rank
+
+    scores = {"a": 100, "b": 90, "c": 80, "d": 70, "e": 60}
+    result = _rank(scores, {"e": "alex"}, "e")
+    assert [r["value"] for r in result["top"]] == [100, 90, 80, 70]
+    assert result["me"] == {"name": "alex", "value": 60, "you": True, "rank": 5}
+    assert result["rank"] == 5 and result["total"] == 5
+    assert _rank(scores, {"a": "alex"}, "a")["me"] is None
+
+
+def test_genre_widths_fill_the_card_even_when_the_tail_is_cut(tmp_path):
+    from unjelled.model import Item
+
+    store = Store(tmp_path / "g.db")
+    item = Item("e1", "Movie", "Seven", runtime=7200, genres=("A", "B", "C", "D", "E", "F", "G"))
+    plays = [Play(datetime(2026, 3, 1, tzinfo=UTC), "u1", "e1", "Movie", "Seven", "Kodi", "TV", 3600, 7200)]
+    store.replace(plays, [User("u1", "alex")], {"e1": item}, {})
+    genres = wrapped(store, "u1", "2026")["cards"]["genres"]["mine"]
+    assert len(genres) == 6
+    assert abs(sum(g["width"] for g in genres) - 100) < 0.5
+    assert genres[0]["pct"] < 20
+
+
+def test_roundup_counts_films_shows_and_episodes(tmp_path):
+    from unjelled.model import Item
+
+    store = Store(tmp_path / "r.db")
+    library = {
+        "e1": Item("e1", "Episode", "Pilot", series_id="s1", series_name="Girls", season=1, episode=1),
+        "e2": Item("e2", "Episode", "Panic", series_id="s1", series_name="Girls", season=1, episode=2),
+        "m1": Item("m1", "Movie", "Flow", runtime=5400),
+    }
+    plays = [
+        Play(
+            datetime(2026, 3, 1, tzinfo=UTC), "u1", "e1", "Episode", "Girls - s01e01 - Pilot", "Kodi", "TV", 1800, 2400
+        ),
+        Play(
+            datetime(2026, 3, 2, tzinfo=UTC), "u1", "e2", "Episode", "Girls - s01e02 - Panic", "Kodi", "TV", 1800, 2400
+        ),
+        Play(datetime(2026, 3, 3, tzinfo=UTC), "u1", "m1", "Movie", "Flow", "Kodi", "TV", 5400, 5400),
+        Play(datetime(2026, 3, 4, tzinfo=UTC), "u1", "m1", "Movie", "Flow", "Kodi", "TV", 5400, 5400),
+    ]
+    store.replace(plays, [User("u1", "alex")], library, {})
+    roundup = wrapped(store, "u1", "2026")["cards"]["roundup"]
+    assert (roundup["films"], roundup["shows"], roundup["episodes"]) == (1, 1, 2)
+    assert roundup["hours"] == 3 and roundup["days"] == 0.1
+
+
+def test_a_retired_film_gets_the_poster_found_by_title(tmp_path):
+    import json
+
+    store = Store(tmp_path / "p.db")
+    plays = [Play(datetime(2026, 3, 1, tzinfo=UTC), "u1", "gone", "Movie", "The Invite", "Kodi", "TV", 5000, 5400)]
+    store.replace(plays, [User("u1", "alex")], {}, {"film_ids": json.dumps({"the invite": "live"})})
+    films = wrapped(store, "u1", "2026")["cards"]["all_films"]
+    assert films[0]["id"] == "live"
+    assert films[0]["name"] == "The Invite"
+
+
+def test_all_shows_counts_every_play_and_every_distinct_episode(tmp_path):
+    from unjelled.model import Item
+
+    store = Store(tmp_path / "k.db")
+    library = {
+        "e1": Item("e1", "Episode", "Pilot", series_id="s1", series_name="Ghosts", season=1, episode=1),
+        "e2": Item("e2", "Episode", "Second", series_id="s1", series_name="Ghosts", season=1, episode=2),
+    }
+    plays = [
+        Play(datetime(2026, 3, 1, tzinfo=UTC), "u1", "e1", "Episode", "Pilot", "Kodi", "TV", 1400, None),
+        Play(datetime(2026, 3, 2, tzinfo=UTC), "u2", "e1", "Episode", "Pilot", "Kodi", "TV", 1400, None),
+        Play(datetime(2026, 3, 3, tzinfo=UTC), "u1", "e2", "Episode", "Second", "Kodi", "TV", 1400, None),
+    ]
+    store.replace(plays, [User("u1", "alex"), User("u2", "beth")], library, {})
+    shows = wrapped(store, "u1", "2026")["cards"]["all_shows"]
+    assert shows[0]["episodes"] == 2
+    assert shows[0]["plays"] == 3
+
+
+def test_streak_counts_days_and_the_longest_run(tmp_path):
+    store = Store(tmp_path / "k.db")
+    plays = [
+        Play(datetime(2026, 3, day, tzinfo=UTC), "u1", f"m{day}", "Movie", f"Film {day}", "Kodi", "TV", 3600, None)
+        for day in (1, 2, 3, 7)
+    ]
+    store.replace(plays, [User("u1", "alex")], {}, {})
+    streak = wrapped(store, "u1", "2026")["cards"]["streak"]
+    assert streak["days"] == 4
+    assert streak["longest"] == 3
+    assert streak["first"] == "2026-03-01"
+    assert streak["last"] == "2026-03-07"
+
+
+def test_age_names_the_average_release_year(tmp_path):
+    from unjelled.model import Item
+
+    store = Store(tmp_path / "l.db")
+    library = {
+        "a": Item("a", "Movie", "Old", runtime=6000, year=1962),
+        "b": Item("b", "Movie", "New", runtime=6000, year=2004),
+    }
+    plays = [
+        Play(datetime(2026, 3, 1, tzinfo=UTC), "u1", "a", "Movie", "Old", "Kodi", "TV", 6000, None),
+        Play(datetime(2026, 3, 2, tzinfo=UTC), "u1", "b", "Movie", "New", "Kodi", "TV", 6000, None),
+        Play(datetime(2026, 3, 4, tzinfo=UTC), "u1", "b", "Movie", "New", "Kodi", "TV", 6000, None),
+    ]
+    store.replace(plays, [User("u1", "alex")], library, {})
+    age = wrapped(store, "u1", "2026")["cards"]["age"]
+    assert age["year"] == 1983
+    assert age["age"] == 100
+    assert age["label"] == "The Old Timer"
+
+
+def test_twin_names_the_closest_viewer_and_what_you_share(tmp_path):
+    from unjelled.model import Item
+
+    store = Store(tmp_path / "m.db")
+    library = {
+        "a": Item("a", "Movie", "Heat", runtime=6000),
+        "b": Item("b", "Movie", "Alien", runtime=6000),
+    }
+    plays = [
+        Play(datetime(2026, 3, 1, tzinfo=UTC), "u1", "a", "Movie", "Heat", "Kodi", "TV", 6000, None),
+        Play(datetime(2026, 3, 1, tzinfo=UTC), "u2", "a", "Movie", "Heat", "Kodi", "TV", 6000, None),
+        Play(datetime(2026, 3, 1, tzinfo=UTC), "u2", "b", "Movie", "Alien", "Kodi", "TV", 6000, None),
+        Play(datetime(2026, 3, 1, tzinfo=UTC), "u3", "b", "Movie", "Alien", "Kodi", "TV", 6000, None),
+    ]
+    store.replace(plays, [User("u1", "alex"), User("u2", "beth"), User("u3", "cara")], library, {})
+    twin = wrapped(store, "u1", "2026")["cards"]["twin"]
+    assert twin["shared"] == 1
+    assert twin["examples"] == ["Heat"]
+
+
+def test_bookends_are_the_first_film_and_the_first_show(tmp_path):
+    from unjelled.model import Item
+
+    store = Store(tmp_path / "n.db")
+    library = {
+        "a": Item("a", "Movie", "Heat", runtime=6000),
+        "b": Item("b", "Movie", "Alien", runtime=6000),
+        "e": Item("e", "Episode", "Pilot", series_id="s1", series_name="Ghosts", season=1, episode=1, runtime=1800),
+    }
+    plays = [
+        Play(datetime(2026, 2, 1, tzinfo=UTC), "u1", "a", "Movie", "Heat", "Kodi", "TV", 6000, None),
+        Play(datetime(2026, 9, 1, tzinfo=UTC), "u1", "b", "Movie", "Alien", "Kodi", "TV", 6000, None),
+        Play(datetime(2026, 1, 3, tzinfo=UTC), "u1", "e", "Episode", "Ghosts - s01e01 - Pilot", "Kodi", "TV", 1800, None),
+    ]
+    store.replace(plays, [User("u1", "alex")], library, {})
+    ends = wrapped(store, "u1", "2026")["cards"]["bookends"]
+    assert ends["film"]["name"] == "Heat"
+    assert ends["film"]["at"] == "2026-02-01"
+    assert ends["show"]["name"] == "Ghosts"
+    assert ends["show"]["at"] == "2026-01-03"
+
+
+def test_names_show_two_letters_at_each_end():
+    assert mask("beth") == "be***th"
+    assert mask("alex") == "al***ex"
+    assert mask("leo") == "l***"
+
+
+def test_character_matches_the_age_band(tmp_path):
+    from unjelled.model import Item
+
+    store = Store(tmp_path / "ch.db")
+    plays = [
+        Play(datetime(2026, 3, 1, tzinfo=UTC), "u1", "m1", "Movie", "Old Film", "Kodi", "TV", 7200, None),
+    ]
+    store.replace(plays, [User("u1", "alex")], {"m1": Item("m1", "Movie", "Old Film", year=1950)}, {})
+    cards = wrapped(store, "u1", "2026")["cards"]
+    assert cards["age"]["label"] == "The Old Timer"
+    assert cards["character"]["name"] in {"Carl Fredricksen", "Logan Roy", "Violet Crawley"}
+    assert cards["character"]["show"] in {"Up", "Succession", "Downton Abbey"}
+
+
+def test_age_counts_a_film_logged_under_a_retired_id(tmp_path):
+    from unjelled.model import Item
+
+    store = Store(tmp_path / "ag.db")
+    plays = [
+        Play(datetime(2026, 3, 1, tzinfo=UTC), "u1", "old1", "Movie", "Heat", "Kodi", "TV", 3600, None),
+    ]
+    store.replace(plays, [User("u1", "alex")], {"live1": Item("live1", "Movie", "Heat", year=1962)}, {})
+    assert wrapped(store, "u1", "2026")["cards"]["age"]["year"] == 1962

@@ -6,7 +6,7 @@ import json
 import re
 import statistics
 from collections import Counter, defaultdict
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from .model import Item, Play, User, Viewing
@@ -18,10 +18,10 @@ MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", 
 
 
 def mask(name: str) -> str:
-    """First and last character, e.g. beth -> b***h."""
-    if len(name) <= 2:
+    """First and last two characters, e.g. beth -> be***th."""
+    if len(name) <= 3:
         return name[0] + "***"
-    return f"{name[0]}***{name[-1]}"
+    return f"{name[:2]}***{name[-2:]}"
 
 
 def display_names(users: list[User], viewer_id: str) -> dict[str, str]:
@@ -94,6 +94,7 @@ class Frame:
         for item in self.items.values():
             if item.type == "Movie":
                 self.movie_index[item.name.lower()] = item.id
+        self.film_ids: dict[str, str] = json.loads(self.meta.get("film_ids", "{}"))
 
     def canonical(self, name: str) -> str:
         return self.canonical_series.get(name.lower(), name)
@@ -135,6 +136,22 @@ def _hours(viewings: list[Viewing]) -> float:
     return sum(v.seconds for v in viewings) / 3600
 
 
+def _rank(scores: dict[str, float], names: dict[str, str], viewer_id: str) -> dict:
+    """Top four, plus the viewer's row when they are further down."""
+    ranked = sorted(scores.items(), key=lambda kv: (-kv[1], kv[0]))
+    rows = [
+        {"name": names.get(uid, "?"), "value": round(score), "you": uid == viewer_id, "rank": i + 1}
+        for i, (uid, score) in enumerate(ranked)
+    ]
+    me = next((r for r in rows if r["you"]), None)
+    return {
+        "top": rows[:4],
+        "me": me if me and me["rank"] > 4 else None,
+        "rank": me["rank"] if me else 0,
+        "total": len(rows),
+    }
+
+
 def _sessions(viewings: list[Viewing], viewer_id: str) -> list[dict]:
     rows = sorted((v for v in viewings if v.user_id == viewer_id), key=lambda v: v.first)
     out: list[dict] = []
@@ -171,27 +188,34 @@ def wrapped(store: Store, viewer_id: str, period: str, tz_name: str = "Europe/Lo
     per_user = defaultdict(float)
     for v in viewings:
         per_user[v.user_id] += v.seconds
-    leaders = sorted(per_user.items(), key=lambda kv: -kv[1])[:3]
+    hours = _rank({uid: sec / 3600 for uid, sec in per_user.items()}, names, viewer_id)
     people = sum(1 for seconds in per_user.values() if seconds > 0)
+    genres = _genres(frame, mine, viewings, people)
 
+    age = _age(frame, mine, period)
     return {
         "user": {"id": viewer_id, "name": owner},
         "period": period,
         "server": frame.meta.get("server_name", ""),
         "cards": {
             "hero": _hero(frame, mine, mine_h, total_h, tz),
-            "server": _server_card(total_h, film_h, tv_h, people, leaders, names),
+            "server": _server_card(total_h, film_h, tv_h, hours, people),
             "cast": _cast(frame, mine),
-            "genres": _genres(frame, mine, viewings),
+            "genres": genres,
             "shows": _my_shows(frame, mine),
             "films": _my_films(frame, mine),
             "all_films": _all_films(frame, viewings, names, viewer_id),
             "all_shows": _all_shows(frame, viewings, viewer_id),
-            "leaders": _leaders(frame, mine, viewings, names, viewer_id),
+            "leaders": _leaders(frame, viewings, names, viewer_id),
             "sitting": _sitting(frame, viewings, viewer_id),
             "binge": _binge(frame, viewings, viewer_id),
             "clock": _clock(mine, viewings, tz),
-            "roundup": {},
+            "streak": _streak(mine, tz),
+            "twin": _twin(frame, mine, viewings, names, viewer_id),
+            "bookends": _bookends(frame, mine),
+            "age": age,
+            "character": _character(age, viewer_id),
+            "roundup": _roundup(frame, mine),
         },
     }
 
@@ -212,54 +236,49 @@ def _hero(frame: Frame, mine: list[Viewing], mine_h: float, total_h: float, tz: 
     }
 
 
-def _server_card(
-    total_h: float, film_h: float, tv_h: float, people: int, leaders: list, names: dict
-) -> dict:
+def _server_card(total_h: float, film_h: float, tv_h: float, hours: dict, people: int) -> dict:
     return {
         "hours": round(total_h),
         "film_hours": round(film_h),
         "tv_hours": round(tv_h),
         "people": people,
-        "leaders": [{"name": names.get(uid, "?"), "hours": round(sec / 3600)} for uid, sec in leaders],
+        "leaders": hours["top"],
+        "me": hours["me"],
+        "rank": hours["rank"],
+        "total": hours["total"],
     }
 
 
 def _cast(frame: Frame, mine: list[Viewing]) -> dict:
-    actors: dict[str, set[str]] = defaultdict(set)
+    actors: dict[str, dict[str, str]] = defaultdict(dict)
     directors: dict[str, set[str]] = defaultdict(set)
     for v in mine:
         item = frame.item(v.item_id)
         if not item:
             continue
         title = item.series_id or item.id
+        label = item.series_name if item.series_id else item.name
         for name, kind, _person, _role in item.people:
             if kind == "Actor":
-                actors[name].add(title)
+                actors[name].setdefault(title, label)
             elif kind == "Director":
                 directors[name].add(title)
     ranked = sorted(actors.items(), key=lambda kv: (-len(kv[1]), kv[0]))
     runner = sorted(directors.items(), key=lambda kv: (-len(kv[1]), kv[0]))[:1]
-    posters: list[str] = []
-    if ranked:
-        for v in mine:
-            item = frame.item(v.item_id)
-            if not item:
-                continue
-            if any(n == ranked[0][0] for n, kind, _person, _role in item.people if kind == "Actor"):
-                pid = item.series_id or item.id
-                if pid not in posters:
-                    posters.append(pid)
     return {
         "name": ranked[0][0] if ranked else None,
+        "in": next(iter(ranked[0][1].values()), "") if ranked else "",
         "titles": len(ranked[0][1]) if ranked else 0,
-        "posters": posters[:3],
-        "runners": [{"name": n, "titles": len(t)} for n, t in ranked[1:3]],
+        "runners": [
+            {"name": n, "titles": len(t), "in": next(iter(t.values()), "")}
+            for n, t in ranked[1:5]
+        ],
         "director": runner[0][0] if runner else None,
     }
 
 
-def _genres(frame: Frame, mine: list[Viewing], all_viewings: list[Viewing]) -> dict:
-    def share(viewings: list[Viewing]) -> list[dict]:
+def _genres(frame: Frame, mine: list[Viewing], all_viewings: list[Viewing], people: int) -> dict:
+    def weights(viewings: list[Viewing]) -> dict[str, float]:
         weight: dict[str, float] = defaultdict(float)
         for v in viewings:
             item = frame.item(v.item_id)
@@ -268,13 +287,29 @@ def _genres(frame: Frame, mine: list[Viewing], all_viewings: list[Viewing]) -> d
             each = v.seconds / len(item.genres)
             for g in item.genres:
                 weight[g] += each
+        return weight
+
+    mine_w = weights(mine)
+    all_w = weights(all_viewings)
+    # Both bars follow the viewer's order, so a segment sits in the same place
+    # in each and the pair can be read straight down.
+    names = [g for g, _w in sorted(mine_w.items(), key=lambda kv: -kv[1])[:6]]
+    shown_mine = sum(mine_w.get(g, 0) for g in names) or 1
+    shown_all = sum(all_w.get(g, 0) for g in names) or 1
+
+    def rows(weight: dict[str, float], shown: float, divisor: int) -> list[dict]:
         total = sum(weight.values()) or 1
         return [
-            {"name": g, "pct": round(100 * w / total, 1)}
-            for g, w in sorted(weight.items(), key=lambda kv: -kv[1])[:6]
+            {
+                "name": g,
+                "pct": round(100 * weight.get(g, 0) / total, 1),
+                "width": round(100 * weight.get(g, 0) / shown, 1),
+                "hours": round(weight.get(g, 0) / 3600 / divisor),
+            }
+            for g in names
         ]
 
-    return {"mine": share(mine), "all": share(all_viewings)}
+    return {"mine": rows(mine_w, shown_mine, 1), "all": rows(all_w, shown_all, max(people, 1))}
 
 
 def _my_shows(frame: Frame, mine: list[Viewing]) -> list[dict]:
@@ -293,18 +328,28 @@ def _my_shows(frame: Frame, mine: list[Viewing]) -> list[dict]:
     ]
 
 
+def _film_slot(frame: Frame, v: Viewing) -> tuple[Item | None, str, str, str]:
+    """(item, key, poster id, name) for a film whose logged id may be retired."""
+    item = frame.library_item(v.item_id, v.item_name)
+    return (
+        item,
+        item.id if item else v.item_name.lower(),
+        item.id if item else frame.film_ids.get(v.item_name.lower(), ""),
+        item.name if item else v.item_name,
+    )
+
+
 def _my_films(frame: Frame, mine: list[Viewing]) -> dict:
     films: dict[str, dict] = {}
     for v in mine:
         if v.item_type != "Movie":
             continue
-        item = frame.library_item(v.item_id, v.item_name)
         # Two live films can share a title ("Mean Girls"); only an unknown id
         # falls back to the name, so a re-import still reunites.
-        key = item.id if item else v.item_name.lower()
+        item, key, pid, name = _film_slot(frame, v)
         entry = films.setdefault(
             key,
-            {"id": item.id if item else "", "name": item.name if item else v.item_name, "runtime": item.runtime if item else None, "best": 0.0, "spent": 0.0},
+            {"id": pid, "name": name, "runtime": item.runtime if item else None, "best": 0.0, "spent": 0.0},
         )
         entry["best"] = max(entry["best"], v.seconds)
         entry["spent"] += v.seconds
@@ -324,21 +369,15 @@ def _all_films(frame: Frame, viewings: list[Viewing], names: dict, viewer_id: st
     for v in viewings:
         if v.item_type != "Movie":
             continue
-        item = frame.library_item(v.item_id, v.item_name)
-        key = item.id if item else v.item_name.lower()
-        entry = films.setdefault(
-            key,
-            {"id": item.id if item else "", "name": item.name if item else v.item_name, "viewings": 0, "people": set(), "you": False},
-        )
-        entry["viewings"] += 1
+        _item, key, pid, name = _film_slot(frame, v)
+        entry = films.setdefault(key, {"id": pid, "name": name, "people": set(), "you": False})
         entry["people"].add(v.user_id)
         entry["you"] = entry["you"] or v.user_id == viewer_id
-    ranked = sorted(films.values(), key=lambda f: -f["viewings"])[:5]
+    ranked = sorted(films.values(), key=lambda f: (-len(f["people"]), f["name"]))[:5]
     return [
         {
             "id": f["id"],
             "name": f["name"],
-            "viewings": f["viewings"],
             "people": len(f["people"]),
             "you": f["you"],
         }
@@ -350,48 +389,41 @@ def _all_shows(frame: Frame, viewings: list[Viewing], viewer_id: str) -> list[di
     episodes: dict[str, set[str]] = defaultdict(set)
     people: dict[str, set[str]] = defaultdict(set)
     series_ids: dict[str, str | None] = {}
+    plays: dict[str, int] = defaultdict(int)
+    mine: dict[str, set[str]] = defaultdict(set)
     for v in viewings:
         if v.item_type != "Episode":
             continue
         name, sid = frame.series_of(v.item_id, v.item_name)
         episodes[name].add(frame.episode_key(v.item_id, v.item_name) or v.item_id)
         people[name].add(v.user_id)
+        plays[name] += 1
+        if v.user_id == viewer_id:
+            mine[name].add(frame.episode_key(v.item_id, v.item_name) or v.item_id)
         if sid:
             series_ids[name] = sid
-    ranked = sorted(people, key=lambda n: (-len(people[n]), -len(episodes[n])))[:5]
-    out = []
-    for name in ranked:
-        out.append(
-            {
-                "name": name,
-                "people": len(people[name]),
-                "episodes": len(episodes[name]),
-                "series_id": series_ids.get(name),
-                "you_episodes": len(
-                    {
-                        frame.episode_key(v.item_id, v.item_name) or v.item_id
-                        for v in viewings
-                        if v.user_id == viewer_id
-                        and v.item_type == "Episode"
-                        and frame.series_of(v.item_id, v.item_name)[0] == name
-                    }
-                ),
-            }
-        )
-    return out
+    # People decide the order; the bar they see breaks a tie, so it always descends.
+    ranked = sorted(people, key=lambda n: (-len(people[n]), -plays[n]))[:5]
+    return [
+        {
+            "name": name,
+            "people": len(people[name]),
+            "episodes": len(episodes[name]),
+            "plays": plays[name],
+            "series_id": series_ids.get(name),
+            "you_episodes": len(mine[name]),
+        }
+        for name in ranked
+    ]
 
 
-def _leaders(frame: Frame, mine: list[Viewing], viewings: list[Viewing], names: dict, viewer_id: str) -> list[dict]:
+def _leaders(frame: Frame, viewings: list[Viewing], names: dict, viewer_id: str) -> dict:
     counts: dict[str, set] = defaultdict(set)
     for v in viewings:
         if v.item_type != "Episode":
             continue
         counts[v.user_id].add(frame.episode_key(v.item_id, v.item_name) or v.item_id)
-    ranked = sorted(counts.items(), key=lambda kv: -len(kv[1]))[:5]
-    return [
-        {"name": names.get(uid, "?"), "episodes": len(ids), "you": uid == viewer_id}
-        for uid, ids in ranked
-    ]
+    return _rank({uid: len(ids) for uid, ids in counts.items()}, names, viewer_id)
 
 
 def _sitting(frame: Frame, viewings: list[Viewing], viewer_id: str) -> dict:
@@ -410,7 +442,7 @@ def _sitting(frame: Frame, viewings: list[Viewing], viewer_id: str) -> dict:
 
 
 def _binge(frame: Frame, viewings: list[Viewing], viewer_id: str) -> dict:
-    best = {"episodes": 0, "series": None, "day": None}
+    best = {"episodes": 0, "series": None, "series_id": "", "day": None}
     for session in _sessions(viewings, viewer_id):
         run, previous, series = 0, None, None
         for v in session["items"]:
@@ -420,14 +452,170 @@ def _binge(frame: Frame, viewings: list[Viewing], viewer_id: str) -> dict:
             item = frame.item(v.item_id)
             key = ((item.season or 0), (item.episode or 0)) if item else None
             name = item.series_name if item else v.item_name.split(" - ")[0]
-            if previous and name == series and key and previous and key > previous:
+            if previous and name == series and key and key > previous:
                 run += 1
             else:
                 run, series = 1, name
             previous = key
             if run > best["episodes"]:
-                best = {"episodes": run, "series": series, "day": v.first.date().isoformat()}
+                sid = (item.series_id if item else None) or frame.series_by_name.get(frame.canonical(name)) or ""
+                best = {"episodes": run, "series": series, "series_id": sid, "day": v.first.date().isoformat()}
     return best
+
+
+def _streak(mine: list[Viewing], tz: ZoneInfo) -> dict:
+    days = sorted({v.first.astimezone(tz).date() for v in mine})
+    longest = run = 0
+    previous = None
+    for day in days:
+        run = run + 1 if previous and (day - previous).days == 1 else 1
+        longest = max(longest, run)
+        previous = day
+    return {
+        "days": len(days),
+        "longest": longest,
+        "first": days[0].isoformat() if days else None,
+        "last": days[-1].isoformat() if days else None,
+        "watched": [day.isoformat() for day in days],
+    }
+
+
+def _twin(
+    frame: Frame, mine: list[Viewing], viewings: list[Viewing], names: dict, viewer_id: str
+) -> dict | None:
+    def titles(rows: list[Viewing]) -> dict[tuple[str, str], str]:
+        out: dict[tuple[str, str], str] = {}
+        for v in rows:
+            if v.item_type == "Movie":
+                _item, key, _pid, name = _film_slot(frame, v)
+                out[("m", key)] = name
+            elif v.item_type == "Episode":
+                name, _sid = frame.series_of(v.item_id, v.item_name)
+                out[("s", name.lower())] = name
+        return out
+
+    their = titles(mine)
+    by_user: dict[str, list[Viewing]] = defaultdict(list)
+    for v in viewings:
+        by_user[v.user_id].append(v)
+    best: tuple[tuple[float, int], str, set] | None = None
+    for uid, rows in by_user.items():
+        if uid == viewer_id:
+            continue
+        other = titles(rows)
+        shared = set(their) & set(other)
+        if not shared:
+            continue
+        # Shared titles first: a twin is someone who watched what you watched,
+        # not someone with a small library that happens to overlap.
+        score = (len(shared), len(shared) / len(set(their) | set(other)))
+        if best is None or score > best[0]:
+            best = (score, uid, shared)
+    if best is None:
+        return None
+    _score, uid, shared = best
+    examples = [their[key] for key in sorted(shared, key=lambda key: their[key])[:3]]
+    return {"name": names.get(uid, "?"), "shared": len(shared), "of": len(their), "examples": examples}
+
+
+def _bookends(frame: Frame, mine: list[Viewing]) -> dict:
+    def row(v: Viewing) -> dict:
+        if v.item_type == "Episode":
+            name, sid = frame.series_of(v.item_id, v.item_name)
+            return {"name": name, "id": sid or "", "at": v.first.date().isoformat(), "type": "episode"}
+        _item, _key, pid, name = _film_slot(frame, v)
+        return {"name": name, "id": pid, "at": v.first.date().isoformat(), "type": "film"}
+
+    films = [v for v in mine if v.item_type != "Episode"]
+    episodes = [v for v in mine if v.item_type == "Episode"]
+    return {
+        "film": row(min(films, key=lambda v: v.first)) if films else None,
+        "show": row(min(episodes, key=lambda v: v.first)) if episodes else None,
+    }
+
+
+# A viewing age says how far back the median title sits, on a human scale:
+# the newest thing you could watch is 16, 25 years older than that is 100.
+AGE_SPAN = 25
+# A viewing age gets a character from that era of television. The match is
+# deliberately not based on what the viewer watched: the card is for fun.
+AGE_CHARACTERS = {
+    "The Spring Chicken": (
+        ("Elle Woods", "Legally Blonde"),
+        ("Ferris Bueller", "Ferris Bueller's Day Off"),
+        ("Frodo Baggins", "The Lord of the Rings"),
+    ),
+    "The Young Gun": (
+        ("Marty McFly", "Back to the Future"),
+        ("Leslie Knope", "Parks and Recreation"),
+        ("Peter Parker", "Spider-Man"),
+    ),
+    "The Modern Viewer": (
+        ("Michael Scott", "The Office"),
+        ("Carrie Bradshaw", "Sex and the City"),
+        ("Tony Soprano", "The Sopranos"),
+    ),
+    "The Noughties Kid": (
+        ("Ron Burgundy", "Anchorman"),
+        ("Miranda Priestly", "The Devil Wears Prada"),
+        ("Sherlock Holmes", "Sherlock"),
+    ),
+    "The Retro Viewer": (
+        ("Walter White", "Breaking Bad"),
+        ("Don Draper", "Mad Men"),
+        ("Rose DeWitt Bukater", "Titanic"),
+    ),
+    "The Old Timer": (
+        ("Carl Fredricksen", "Up"),
+        ("Logan Roy", "Succession"),
+        ("Violet Crawley", "Downton Abbey"),
+    ),
+}
+
+
+def _character(age: dict | None, viewer_id: str) -> dict | None:
+    """A character for the age band, varied by viewer so neighbours differ."""
+    if not age:
+        return None
+    faces = AGE_CHARACTERS[age["label"]]
+    name, show = faces[sum(viewer_id.encode()) % len(faces)]
+    return {"name": name, "show": show}
+
+
+AGE_BANDS = [
+    (22, "The Spring Chicken"),
+    (35, "The Young Gun"),
+    (50, "The Modern Viewer"),
+    (65, "The Noughties Kid"),
+    (80, "The Retro Viewer"),
+    (999, "The Old Timer"),
+]
+
+
+def _age(frame: Frame, mine: list[Viewing], period: str) -> dict | None:
+    weight: dict[int, float] = defaultdict(float)
+    for v in mine:
+        # The log can hold a retired id: a film the library still has under a
+        # new one. Resolving it keeps the re-imported share of the mean.
+        item = frame.library_item(v.item_id, v.item_name)
+        if item and item.year:
+            weight[item.year] += v.seconds
+    if not weight:
+        return None
+    # A mean, not a median: the median clusters every current viewer on last
+    # year, which makes the whole server look the same age.
+    total = sum(weight.values())
+    average = round(sum(year * seconds for year, seconds in weight.items()) / total)
+    reference = int(period) if period.isdigit() else datetime.now(UTC).year
+    age = min(max(round(16 + (reference - average) * 84 / AGE_SPAN), 16), 100)
+    label = next(name for limit, name in AGE_BANDS if age < limit)
+    return {
+        "year": average,
+        "age": age,
+        "label": label,
+        "oldest": min(weight),
+        "newest": max(weight),
+    }
 
 
 def _clock(mine: list[Viewing], viewings: list[Viewing], tz: ZoneInfo) -> dict:
@@ -444,4 +632,26 @@ def _clock(mine: list[Viewing], viewings: list[Viewing], tz: ZoneInfo) -> dict:
         "all": all_hours,
         "peak": max(range(24), key=lambda i: mine_hours[i]) if any(mine_hours) else 0,
         "all_peak": max(range(24), key=lambda i: all_hours[i]) if any(all_hours) else 0,
+    }
+
+
+def _roundup(frame: Frame, mine: list[Viewing]) -> dict:
+    films: set[str] = set()
+    shows: set[str] = set()
+    episodes: set[object] = set()
+    for v in mine:
+        if v.item_type == "Movie":
+            item = frame.library_item(v.item_id, v.item_name)
+            if item and item.runtime:
+                films.add(item.id)
+        elif v.item_type == "Episode":
+            shows.add(frame.series_of(v.item_id, v.item_name)[0])
+            episodes.add(frame.episode_key(v.item_id, v.item_name) or v.item_id)
+    hours = _hours(mine)
+    return {
+        "hours": round(hours),
+        "days": round(hours / 24, 1),
+        "films": len(films),
+        "shows": len(shows),
+        "episodes": len(episodes),
     }
