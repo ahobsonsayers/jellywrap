@@ -325,3 +325,26 @@ def test_age_counts_a_film_logged_under_a_retired_id(tmp_path):
     ]
     store.replace(plays, [User("u1", "alex")], {"live1": Item("live1", "Movie", "Heat", year=1962)}, {})
     assert wrapped(store, "u1", "2026")["cards"]["age"]["year"] == 1962
+
+
+def test_the_split_always_adds_up(tmp_path):
+    from unjelled.model import Item
+
+    store = Store(tmp_path / "s.db")
+    library = {
+        "f1": Item("f1", "Movie", "Flow", runtime=6000),
+        "e1": Item("e1", "Episode", "Pilot", series_id="s1", series_name="Girls", season=1, episode=1),
+    }
+    plays = [
+        Play(datetime(2026, 3, 1, tzinfo=UTC), "u1", "f1", "Movie", "Flow", "Kodi", "TV", 5760, 6000),
+        Play(datetime(2026, 3, 2, tzinfo=UTC), "u1", "e1", "Episode", "Girls - s01e01 - Pilot", "Kodi", "TV", 5760, 6000),
+    ]
+    store.replace(plays, [User("u1", "alex")], library, {})
+    cards = wrapped(store, "u1", "2026")["cards"]
+
+    films = cards["films"]
+    assert (films["shows"], films["episodes"]) == (1, 1)
+    assert films["top_shows"] == [{"id": "s1", "name": "Girls", "episodes": 1}]
+
+    assert round(cards["hero"]["film_hours"] + cards["hero"]["tv_hours"], 1) == cards["hero"]["hours"]
+    assert cards["server"]["film_hours"] + cards["server"]["tv_hours"] == cards["server"]["hours"]

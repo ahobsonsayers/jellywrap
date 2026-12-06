@@ -14,7 +14,10 @@ from .store import Store
 from .viewings import group_viewings
 
 SESSION_GAP = timedelta(minutes=45)
-MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+MONTHS_LONG = [
+    "January", "February", "March", "April", "May", "June",
+    "July", "August", "September", "October", "November", "December",
+]
 
 
 def mask(name: str) -> str:
@@ -136,13 +139,21 @@ def _hours(viewings: list[Viewing]) -> float:
     return sum(v.seconds for v in viewings) / 3600
 
 
-def _rank(scores: dict[str, float], names: dict[str, str], viewer_id: str) -> dict:
+def _rank(
+    scores: dict[str, float],
+    names: dict[str, str],
+    viewer_id: str,
+    film: dict[str, float] | None = None,
+) -> dict:
     """Top four, plus the viewer's row when they are further down."""
     ranked = sorted(scores.items(), key=lambda kv: (-kv[1], kv[0]))
-    rows = [
-        {"name": names.get(uid, "?"), "value": round(score), "you": uid == viewer_id, "rank": i + 1}
-        for i, (uid, score) in enumerate(ranked)
-    ]
+    rows = []
+    for i, (uid, score) in enumerate(ranked):
+        row = {"name": names.get(uid, "?"), "value": round(score), "you": uid == viewer_id, "rank": i + 1}
+        if film is not None:
+            row["film"] = round(film.get(uid, 0))
+            row["tv"] = row["value"] - row["film"]
+        rows.append(row)
     me = next((r for r in rows if r["you"]), None)
     return {
         "top": rows[:4],
@@ -183,12 +194,15 @@ def wrapped(store: Store, viewer_id: str, period: str, tz_name: str = "Europe/Lo
     total_h = _hours(viewings)
     mine_h = _hours(mine)
     film_h = _hours([v for v in viewings if v.item_type == "Movie"])
-    tv_h = total_h - film_h
 
     per_user = defaultdict(float)
+    per_user_film = defaultdict(float)
     for v in viewings:
         per_user[v.user_id] += v.seconds
-    hours = _rank({uid: sec / 3600 for uid, sec in per_user.items()}, names, viewer_id)
+        if v.item_type == "Movie":
+            per_user_film[v.user_id] += v.seconds
+    film_by_user = {uid: sec / 3600 for uid, sec in per_user_film.items()}
+    hours = _rank({uid: sec / 3600 for uid, sec in per_user.items()}, names, viewer_id, film_by_user)
     people = sum(1 for seconds in per_user.values() if seconds > 0)
     genres = _genres(frame, mine, viewings, people)
 
@@ -199,7 +213,7 @@ def wrapped(store: Store, viewer_id: str, period: str, tz_name: str = "Europe/Lo
         "server": frame.meta.get("server_name", ""),
         "cards": {
             "hero": _hero(frame, mine, mine_h, total_h, tz),
-            "server": _server_card(total_h, film_h, tv_h, hours, people),
+            "server": _server_card(total_h, film_h, hours, people),
             "cast": _cast(frame, mine),
             "genres": genres,
             "shows": _my_shows(frame, mine),
@@ -225,22 +239,25 @@ def _hero(frame: Frame, mine: list[Viewing], mine_h: float, total_h: float, tz: 
     for v in mine:
         months[v.first.astimezone(tz).month - 1] += v.seconds / 3600
     peak = max(range(12), key=lambda i: months[i]) if any(months) else None
+    film_h = sum(v.seconds for v in mine if v.item_type == "Movie") / 3600
     return {
         "hours": round(mine_h, 1),
+        "film_hours": round(film_h, 1),
+        "tv_hours": round(mine_h, 1) - round(film_h, 1),
         "days": round(mine_h / 24, 1),
         "share": round(mine_h / total_h, 4) if total_h else 0,
         "months": [round(m, 1) for m in months],
-        "peak_month": MONTHS[peak] if peak is not None else None,
+        "peak_month": MONTHS_LONG[peak] if peak is not None else None,
         "peak_hours": round(months[peak], 1) if peak is not None else 0,
         "viewings": len(mine),
     }
 
 
-def _server_card(total_h: float, film_h: float, tv_h: float, hours: dict, people: int) -> dict:
+def _server_card(total_h: float, film_h: float, hours: dict, people: int) -> dict:
     return {
         "hours": round(total_h),
         "film_hours": round(film_h),
-        "tv_hours": round(tv_h),
+        "tv_hours": round(total_h) - round(film_h),
         "people": people,
         "leaders": hours["top"],
         "me": hours["me"],
@@ -312,7 +329,7 @@ def _genres(frame: Frame, mine: list[Viewing], all_viewings: list[Viewing], peop
     return {"mine": rows(mine_w, shown_mine, 1), "all": rows(all_w, shown_all, max(people, 1))}
 
 
-def _my_shows(frame: Frame, mine: list[Viewing]) -> list[dict]:
+def _series_map(frame: Frame, mine: list[Viewing]) -> tuple[dict[str, set[str]], dict[str, str | None]]:
     episodes: dict[str, set[str]] = defaultdict(set)
     series_ids: dict[str, str | None] = {}
     for v in mine:
@@ -322,6 +339,11 @@ def _my_shows(frame: Frame, mine: list[Viewing]) -> list[dict]:
         episodes[name].add(frame.episode_key(v.item_id, v.item_name) or v.item_id)
         if sid:
             series_ids[name] = sid
+    return episodes, series_ids
+
+
+def _my_shows(frame: Frame, mine: list[Viewing]) -> list[dict]:
+    episodes, series_ids = _series_map(frame, mine)
     return [
         {"name": name, "episodes": len(keys), "series_id": series_ids.get(name)}
         for name, keys in sorted(episodes.items(), key=lambda kv: -len(kv[1]))[:5]
@@ -346,21 +368,26 @@ def _my_films(frame: Frame, mine: list[Viewing]) -> dict:
             continue
         # Two live films can share a title ("Mean Girls"); only an unknown id
         # falls back to the name, so a re-import still reunites.
-        item, key, pid, name = _film_slot(frame, v)
+        item, key, _pid, _name = _film_slot(frame, v)
         entry = films.setdefault(
             key,
-            {"id": pid, "name": name, "runtime": item.runtime if item else None, "best": 0.0, "spent": 0.0},
+            {"runtime": item.runtime if item else None, "best": 0.0},
         )
         entry["best"] = max(entry["best"], v.seconds)
-        entry["spent"] += v.seconds
     started = [f for f in films.values() if f["runtime"]]
     finished = sum(1 for f in started if f["best"] >= 0.85 * f["runtime"])
-    top = sorted(films.values(), key=lambda f: -f["spent"])[:4]
+    episodes, series_ids = _series_map(frame, mine)
+    top_shows = sorted(episodes.items(), key=lambda kv: (-len(kv[1]), kv[0]))[:5]
     return {
         "started": len(started),
         "finished": finished,
         "unfinished": len(started) - finished,
-        "top": [{"id": f["id"], "name": f["name"]} for f in top],
+        "shows": len(episodes),
+        "episodes": sum(len(keys) for keys in episodes.values()),
+        "top_shows": [
+            {"id": series_ids.get(name), "name": name, "episodes": len(keys)}
+            for name, keys in top_shows
+        ],
     }
 
 
