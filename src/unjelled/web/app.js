@@ -230,6 +230,7 @@ function clockCard(d, index) {
       <div><div class="huge sm">${String(d.peak).padStart(2, "0")}:00</div><div class="unit">to ${String((d.peak + 1) % 24).padStart(2, "0")}:00</div></div>
       <div class="sub">All users peak at <b>${String(d.all_peak).padStart(2, "0")}:00</b>.</div>
       <div class="hours"><svg viewBox="0 0 900 330" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;overflow:visible"><polyline points="${pts}" fill="none" stroke="#A8D8EA" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round" stroke-opacity=".85"/></svg>${bars}</div>
+      <div class="mlab"><div>00</div><div>06</div><div>12</div><div>18</div><div>23</div></div>
       <div class="chartkey"><span class="kbar"></span>You<span class="kline"></span>All users average</div>
     </div>`);
 }
