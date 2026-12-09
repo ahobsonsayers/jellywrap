@@ -350,18 +350,31 @@ function roundupCard(d, index) {
 }
 
 /* ---------- render ---------- */
+let renderSeq = 0;
+
+// Export must never run against a deck that is still the previous pick.
+function setBusy(busy) {
+  document.getElementById("export").disabled = busy;
+  document.getElementById("deck").dataset.ready = busy ? "false" : "true";
+}
+
 async function render(params) {
   const status = document.getElementById("status");
+  const seq = ++renderSeq;
+  setBusy(true);
   status.textContent = "loading…";
   const qs = new URLSearchParams(params);
   const res = await fetch(`/api/wrapped?${qs}`);
+  if (seq !== renderSeq) return;
   if (!res.ok) {
     const msg = await res.text();
     document.getElementById("deck").innerHTML = `<p class="status">${esc(msg)}</p>`;
     status.textContent = "";
+    setBusy(false);
     return;
   }
   const payload = await res.json();
+  if (seq !== renderSeq) return;
   const c = payload.cards;
   const name = payload.user.name;
   const periodLabel = payload.period === "all" ? "all time" : payload.period;
@@ -424,6 +437,7 @@ async function render(params) {
     : html;
   scale();
   status.textContent = "";
+  setBusy(false);
 }
 
 function scale() {
@@ -440,30 +454,39 @@ function scale() {
 async function exportPack() {
   const button = document.getElementById("export");
   const status = document.getElementById("status");
+  if (document.getElementById("deck").dataset.ready !== "true") return;
   button.disabled = true;
   const name = document.getElementById("user").value || "pack";
   const period = document.getElementById("period").value || "";
-  const zip = new JSZip();
-  const frames = [...document.querySelectorAll(".frame")];
-  for (let i = 0; i < frames.length; i++) {
-    const card = frames[i].firstElementChild;
-    const previous = card.style.transform;
-    card.style.transform = "none";
-    status.textContent = `rendering ${i + 1} / ${frames.length}`;
-    const dataUrl = await htmlToImage.toPng(card, { width: 1080, height: 1350, pixelRatio: 2, cacheBust: false });
-    card.style.transform = previous;
-    zip.file(`unjelled-${name}-${period}-${String(i + 1).padStart(2, "0")}.png`, dataUrl.split(",")[1], { base64: true });
+  try {
+    const zip = new JSZip();
+    const frames = [...document.querySelectorAll(".frame")];
+    for (let i = 0; i < frames.length; i++) {
+      const card = frames[i].firstElementChild;
+      const previous = card.style.transform;
+      card.style.transform = "none";
+      try {
+        status.textContent = `rendering ${i + 1} / ${frames.length}`;
+        const dataUrl = await htmlToImage.toPng(card, { width: 1080, height: 1350, pixelRatio: 2, cacheBust: false });
+        zip.file(`unjelled-${name}-${period}-${String(i + 1).padStart(2, "0")}.png`, dataUrl.split(",")[1], { base64: true });
+      } finally {
+        card.style.transform = previous;
+      }
+    }
+    status.textContent = "zipping…";
+    const blob = await zip.generateAsync({ type: "blob" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `unjelled-${name}-${period}.zip`;
+    a.click();
+    URL.revokeObjectURL(url);
+    status.textContent = "done";
+  } catch (err) {
+    status.textContent = "export failed";
+  } finally {
+    button.disabled = false;
   }
-  status.textContent = "zipping…";
-  const blob = await zip.generateAsync({ type: "blob" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `unjelled-${name}-${period}.zip`;
-  a.click();
-  URL.revokeObjectURL(url);
-  button.disabled = false;
-  status.textContent = "done";
 }
 
 /* ---------- boot ---------- */
