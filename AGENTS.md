@@ -1,6 +1,6 @@
 # unjelled
 
-A Jellyfin wrapped: one year of one person's watching, as 17 shareable cards plus a PNG/ZIP export. Runs on localhost only, no auth.
+A Jellyfin wrapped: one year of one person's watching, as 16 shareable cards plus a PNG/ZIP export. Runs on localhost only, no auth.
 
 ## Run
 
@@ -28,11 +28,11 @@ uv run ruff check src tests
 - Rows of the same (user, item) less than 30 days apart are one viewing.
 - Episodes are identified by (series id, season, number), never `ItemId`: a re-imported file gets a new id. A show name shared by two series resolves by episode title, fed by ingest's `shared_series` meta.
 - Films key on the live library id, falling back to the lowercased title for retired ids. `film_ids` recovers posters for those.
-- Counts are uniques: distinct films, distinct episodes, distinct people. Only card 13's second bar counts plays, and it says so.
+- Counts are uniques: distinct films, distinct episodes, distinct people. Only card 12's second bar counts plays, and it says so.
 - Rank shows by episode count, never by time. Hours belong to the whole year of TV, not to one series.
 - Films are counted as films, or by total hours across all films. Ranking one film against another by time is allowed.
 - Other users are masked to two letters each end (`al***ex`). The selected user is "You" in accent colour.
-- The personality on card 16 comes from the viewing age band, not from what the viewer watched. Three characters per band, picked by a stable hash of the user id.
+- The personality on card 15 comes from the viewing age band, not from what the viewer watched. Three characters per band, picked by a stable hash of the user id.
 - Every card sentence is computed from stats. No hand-written claims about a person.
 
 ## Frontend notes
@@ -40,7 +40,7 @@ uv run ruff check src tests
 - Cards are 1080×1350, rendered scaled to 720 wide.
 - Card CSS is scoped with `[data-card="<name>"]`, not a class: `frame()` sets `data-card`, never a matching class.
 - Gradient text needs `padding-bottom` or descenders (j, g, y) are clipped.
-- `TOTAL = 17` in `app.js` drives the `NN / 17` stamp; adding a card means bumping it and the indices in the `render()` array.
+- `TOTAL = 16` in `app.js` drives the `NN / 16` stamp; adding a card means bumping it and the indices in the `render()` array.
 
 ## Config
 
