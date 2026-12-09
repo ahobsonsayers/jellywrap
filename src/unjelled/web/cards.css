@@ -87,8 +87,6 @@ body{background:#05030a;color:var(--text);font-family:ui-sans-serif,-apple-syste
 .fv b{color:#fff;font-weight:750;font-size:25px;margin-right:7px}
 .av{width:62px;height:62px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:26px;font-weight:700;background:rgba(201,166,255,.16);color:#E4D5FF;text-transform:uppercase}
 .me .av{background:linear-gradient(135deg,#9F7BFF,#FF9BD2);color:#140A18}
-.rk{width:62px;height:62px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:27px;font-weight:750;background:rgba(201,166,255,.16);color:#E4D5FF;font-variant-numeric:tabular-nums}
-.me .rk{background:linear-gradient(135deg,#9F7BFF,#FF9BD2);color:#140A18}
 .gapdots{font-size:42px;color:#B9A9D6;letter-spacing:.42em;text-align:center;line-height:.9;padding:2px 0 0 10px}
 .face{width:352px;height:352px;flex:none;border-radius:20px;object-fit:cover;background:#1a1426;box-shadow:0 22px 60px rgba(0,0,0,.6)}
 .bingeposter{width:300px;height:450px;flex:none;border-radius:16px;object-fit:cover;background:#1a1426;box-shadow:0 22px 60px rgba(0,0,0,.6)}

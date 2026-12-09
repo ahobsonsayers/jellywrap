@@ -1,6 +1,6 @@
 /* unjelled — renders the cards from /api/wrapped. No framework, no build step. */
 
-const TOTAL = 17;
+const TOTAL = 16;
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const GENRE_COLOURS = ["#A78BFA", "#FF9BD2", "#8CA5F2", "#E5B45F", "#5FC9A9", "#A8D8EA"];
@@ -183,26 +183,7 @@ function allShowsCard(d, index) {
       <div class="mb eps"><div class="blab">Watches: <b>${s.plays}</b></div><div class="track"><i style="width:${pct(s.plays / maxEpisodes)}"></i></div></div>
     </div></div>`;
   }).join("");
-  return frame("all-shows", index, `${head("All users · shows · " + d.periodLabel, index)}<div class="mid"><div class="kicker">Ordered by people watching</div><div class="rows shows">${rows || '<div class="empty">Nothing watched.</div>'}</div></div>`);
-}
-
-/* ---------- 09 leaders ---------- */
-function leadersCard(d, index) {
-  const all = d.top.concat(d.me ? [d.me] : []);
-  const max = Math.max(...all.map((l) => l.value), 1);
-  const row = (l) => `<div class="prow${l.you ? " me" : ""}"><div class="rk">${l.rank}</div><div class="pcol">
-      <div class="hd"><div class="nm">${l.you ? '<span class="you">You</span>' : esc(l.name)}</div><div class="vl"><b>${l.value.toLocaleString("en-GB")}</b> ${l.value === 1 ? "episode" : "episodes"}</div></div>
-      <div class="bar"><i style="width:${pct(l.value / max)}"></i></div>
-    </div></div>`;
-  const gap = d.me && d.me.rank > 5 ? '<div class="gapdots">···</div>' : "";
-  const rows = d.top.map(row).join("") + gap + (d.me ? row(d.me) : "");
-  const first = d.top[0];
-  const second = d.top[1] ? d.top[1].value : 0;
-  const ratio = first && second ? first.value / second : 0;
-  // Only the leader's margin makes sense as a sentence about "the next person".
-  const note = first && first.you && second ? (ratio < 1.8 ? `${ratio.toFixed(1)}× the next person.` : "Nearly double the next person.") : "";
-  const noteLine = note ? `<div class="quietline">${note}</div>` : "";
-  return frame("leaders", index, `${head("All users · " + d.periodLabel, index)}<div class="mid"><div class="kicker">Episodes watched,<br>by person</div><div class="rows" style="gap:30px">${rows}</div>${noteLine}</div>`);
+  return frame("all-shows", index, `${head("All users · shows · " + d.periodLabel, index)}<div class="mid"><div class="kicker">Most watched TV shows</div><div class="rows shows">${rows || '<div class="empty">Nothing watched.</div>'}</div></div>`);
 }
 
 /* ---------- 10 sitting ---------- */
@@ -312,7 +293,7 @@ function bookendsCard(d, index) {
     <div class="mid">
       <div class="kicker">Where your year started</div>
       <div class="ends">${end(d.film, "First film")}${end(d.show, "First show")}</div>
-      <div class="sub">The first film and the first episode you watched this year.</div>
+      <div class="sub">The first film and the first TV show you watched this year.</div>
     </div>`);
 }
 
@@ -344,11 +325,11 @@ function ageCard(d, index) {
 function roundupCard(d, index) {
   const tiles = [
     ["Hours", `${Math.round(d.hours).toLocaleString("en-GB")} <span class="small">${d.days} days</span>`],
-    ["Longest streak", `${d.streak} <span class="small">days</span>`],
     ["Films", d.films],
     ["TV shows", d.shows],
     ["Episodes", d.episodes.toLocaleString("en-GB")],
-    ["On the server", d.rank ? `#${d.rank} <span class="small">of ${d.people}</span>` : "—"],
+    ["Days watched", `${d.days_watched} <span class="small">days</span>`],
+    ["Longest streak", `${d.streak} <span class="small">days</span>`],
   ];
   const grid = tiles.map(([k, v]) => `<div class="tile"><div class="tk">${k}</div><div class="tv">${v}</div></div>`).join("");
   const top = d.top.map((s, i) => `<div class="sg">
@@ -394,7 +375,6 @@ async function render(params) {
   const films = { ...c.films, ...ctx, film_hours: c.hero.film_hours, hours: c.hero.hours };
   const allFilms = Object.assign([], c.all_films, { periodLabel });
   const allShows = Object.assign([], c.all_shows, { periodLabel, peopleTotal: c.server.people });
-  const leaders = { ...c.leaders, periodLabel };
   const sitting = { ...c.sitting, ...ctx };
   const binge = { ...c.binge, ...ctx };
   const clock = { ...c.clock, ...ctx };
@@ -411,8 +391,7 @@ async function render(params) {
     films: c.roundup.films,
     shows: c.roundup.shows,
     episodes: c.roundup.episodes,
-    rank: c.server.rank,
-    people: c.server.total,
+    days_watched: c.streak.days,
     streak: c.streak.longest,
     top: c.shows,
   };
@@ -429,13 +408,12 @@ async function render(params) {
     genresCard(genres, 8),
     castCard({ ...c.cast, ...ctx }, 9),
     serverCard(server, 10),
-    leadersCard(leaders, 11),
-    allFilmsCard(allFilms, 12),
-    allShowsCard(allShows, 13),
-    twinCard(twin, 14),
-    bookendsCard(bookends, 15),
-    ageCard(age, 16),
-    roundupCard(roundup, 17),
+    allFilmsCard(allFilms, 11),
+    allShowsCard(allShows, 12),
+    twinCard(twin, 13),
+    bookendsCard(bookends, 14),
+    ageCard(age, 15),
+    roundupCard(roundup, 16),
   ].join("");
 
   const only = new URLSearchParams(location.search).get("only");

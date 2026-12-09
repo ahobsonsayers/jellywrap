@@ -141,15 +141,16 @@ def test_all_films_keeps_a_title_for_an_unknown_id(tmp_path):
     assert films[0]["id"] == ""
 
 
-def test_rank_shows_the_viewer_after_a_gap_when_they_are_fifth(tmp_path):
+def test_rank_shows_five_then_the_viewer_below_them(tmp_path):
     from unjelled.stats import _rank
 
-    scores = {"a": 100, "b": 90, "c": 80, "d": 70, "e": 60}
-    result = _rank(scores, {"e": "alex"}, "e")
-    assert [r["value"] for r in result["top"]] == [100, 90, 80, 70]
-    assert result["me"] == {"name": "alex", "value": 60, "you": True, "rank": 5}
-    assert result["rank"] == 5 and result["total"] == 5
-    assert _rank(scores, {"a": "alex"}, "a")["me"] is None
+    scores = {"a": 100, "b": 90, "c": 80, "d": 70, "e": 60, "f": 50}
+    fifth = _rank(scores, {"e": "alex"}, "e")
+    assert [r["value"] for r in fifth["top"]] == [100, 90, 80, 70, 60]
+    assert fifth["me"] is None
+    sixth = _rank(scores, {"f": "alex"}, "f")
+    assert [r["value"] for r in sixth["top"]] == [100, 90, 80, 70, 60]
+    assert sixth["me"] == {"name": "alex", "value": 50, "you": True, "rank": 6}
 
 
 def test_genre_widths_fill_the_card_even_when_the_tail_is_cut(tmp_path):

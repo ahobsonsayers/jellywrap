@@ -145,7 +145,7 @@ def _rank(
     viewer_id: str,
     film: dict[str, float] | None = None,
 ) -> dict:
-    """Top four, plus the viewer's row when they are further down."""
+    """Top five, plus the viewer's row when they are further down."""
     ranked = sorted(scores.items(), key=lambda kv: (-kv[1], kv[0]))
     rows = []
     for i, (uid, score) in enumerate(ranked):
@@ -156,8 +156,8 @@ def _rank(
         rows.append(row)
     me = next((r for r in rows if r["you"]), None)
     return {
-        "top": rows[:4],
-        "me": me if me and me["rank"] > 4 else None,
+        "top": rows[:5],
+        "me": me if me and me["rank"] > 5 else None,
         "rank": me["rank"] if me else 0,
         "total": len(rows),
     }
@@ -220,7 +220,6 @@ def wrapped(store: Store, viewer_id: str, period: str, tz_name: str = "Europe/Lo
             "films": _my_films(frame, mine),
             "all_films": _all_films(frame, viewings, names, viewer_id),
             "all_shows": _all_shows(frame, viewings, viewer_id),
-            "leaders": _leaders(frame, viewings, names, viewer_id),
             "sitting": _sitting(frame, viewings, viewer_id),
             "binge": _binge(frame, viewings, viewer_id),
             "clock": _clock(mine, viewings, tz),
@@ -261,8 +260,6 @@ def _server_card(total_h: float, film_h: float, hours: dict, people: int) -> dic
         "people": people,
         "leaders": hours["top"],
         "me": hours["me"],
-        "rank": hours["rank"],
-        "total": hours["total"],
     }
 
 
@@ -387,7 +384,7 @@ def _my_films(frame: Frame, mine: list[Viewing]) -> dict:
         "top_shows": [
             {"id": series_ids.get(name), "name": name, "episodes": len(keys)}
             for name, keys in top_shows
-        ],
+        ]
     }
 
 
@@ -442,15 +439,6 @@ def _all_shows(frame: Frame, viewings: list[Viewing], viewer_id: str) -> list[di
         }
         for name in ranked
     ]
-
-
-def _leaders(frame: Frame, viewings: list[Viewing], names: dict, viewer_id: str) -> dict:
-    counts: dict[str, set] = defaultdict(set)
-    for v in viewings:
-        if v.item_type != "Episode":
-            continue
-        counts[v.user_id].add(frame.episode_key(v.item_id, v.item_name) or v.item_id)
-    return _rank({uid: len(ids) for uid, ids in counts.items()}, names, viewer_id)
 
 
 def _sitting(frame: Frame, viewings: list[Viewing], viewer_id: str) -> dict:
