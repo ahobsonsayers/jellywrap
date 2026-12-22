@@ -1,4 +1,4 @@
-# unjelled
+# jellywrap
 
 A Jellyfin wrapped: one year of watching, as sixteen shareable cards.
 
@@ -12,8 +12,8 @@ one person against everyone else — with every other account anonymised.
 ```bash
 cp .env.example .env    # fill in your Jellyfin URL and an admin API key
 uv sync
-uv run unjelled ingest
-uv run unjelled serve   # http://127.0.0.1:8000
+uv run jellywrap ingest
+uv run jellywrap serve   # http://127.0.0.1:8000
 ```
 
 Pick a user and a year, then **Export pack** for a zip of PNGs at 2160×2700.
@@ -27,9 +27,9 @@ can never contribute 21 hours.
 
 ## Layout
 
-- `src/unjelled/viewings.py` — the viewing rule, the only place durations are decided
-- `src/unjelled/stats.py` — every card's numbers, pure functions
-- `src/unjelled/jellyfin.py` — the API client
-- `src/unjelled/web/` — the page, the cards, the export
+- `src/jellywrap/viewings.py` — the viewing rule, the only place durations are decided
+- `src/jellywrap/stats.py` — every card's numbers, pure functions
+- `src/jellywrap/jellyfin.py` — the API client
+- `src/jellywrap/web/` — the page, the cards, the export
 
 Config is environment only. The app stores no secrets.

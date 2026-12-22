@@ -1,4 +1,4 @@
-# unjelled
+# jellywrap
 
 A Jellyfin wrapped: one year of one person's watching, as 16 shareable cards plus a PNG/ZIP export. Runs on localhost only, no auth.
 
@@ -6,8 +6,8 @@ A Jellyfin wrapped: one year of one person's watching, as 16 shareable cards plu
 
 ```bash
 set -a && . ./.env && set +a     # Jellyfin URL/key, TMDB key, TZ
-uv run unjelled ingest           # rebuilds data/cache.db over the admin API
-uv run unjelled serve --port 8899  # port 8000 is free; 8765 is another service
+uv run jellywrap ingest           # rebuilds data/cache.db over the admin API
+uv run jellywrap serve --port 8899  # port 8000 is free; 8765 is another service
 uv run pytest -q
 uv run ruff check src tests
 ```
@@ -16,11 +16,11 @@ uv run ruff check src tests
 
 ## Layout
 
-- `src/unjelled/viewings.py` — the viewing rule. Duration decisions live only here.
-- `src/unjelled/stats.py` — every number on every card, as pure functions.
-- `src/unjelled/jellyfin.py`, `store.py`, `ingest.py` — API client, SQLite cache, rebuild.
-- `src/unjelled/tmdb.py` — actor portraits only (Jellyfin's person-image endpoints 404 on this server).
-- `src/unjelled/web/` — `app.js` builds all cards, `cards.css` styles them, `vendor/` holds `html-to-image` and `jszip`.
+- `src/jellywrap/viewings.py` — the viewing rule. Duration decisions live only here.
+- `src/jellywrap/stats.py` — every number on every card, as pure functions.
+- `src/jellywrap/jellyfin.py`, `store.py`, `ingest.py` — API client, SQLite cache, rebuild.
+- `src/jellywrap/tmdb.py` — actor portraits only (Jellyfin's person-image endpoints 404 on this server).
+- `src/jellywrap/web/` — `app.js` builds all cards, `cards.css` styles them, `vendor/` holds `html-to-image` and `jszip`.
 
 ## Rules that keep the numbers honest
 
@@ -44,4 +44,4 @@ uv run ruff check src tests
 
 ## Config
 
-Environment only, loaded from `.env` (gitignored, mode 600): `UNJELLED_JELLYFIN_URL`, `UNJELLED_JELLYFIN_KEY`, `UNJELLED_TMDB_KEY`, `UNJELLED_TZ`. Never print, log or copy a key value, and never send one to the browser.
+Environment only, loaded from `.env` (gitignored, mode 600): `JELLYWRAP_JELLYFIN_URL`, `JELLYWRAP_JELLYFIN_KEY`, `JELLYWRAP_TMDB_KEY`, `JELLYWRAP_TZ`. Never print, log or copy a key value, and never send one to the browser.

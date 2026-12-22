@@ -233,7 +233,7 @@ scratch/
 *.secrets
 scratch*
 
-# unjelled runtime data
+# jellywrap runtime data
 data/
 .env
 

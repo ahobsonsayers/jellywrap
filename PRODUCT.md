@@ -58,7 +58,7 @@ displayed username and leaves `You` alone.
 
 ## Brand Commitments
 
-Name: unjelled. Voice: plain, factual, British spelling, no hype and no
+Name: jellywrap. Voice: plain, factual, British spelling, no hype and no
 superlatives the data cannot support. Only alex and the pack's own owner are
 ever named; every other account appears as its first and last character with
 three asterisks between them.
