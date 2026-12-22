@@ -25,11 +25,11 @@ tasks:
 
   run:
     cmds:
-      - uv run unjelled {{.CLI_ARGS}}
+      - uv run jellywrap {{.CLI_ARGS}}
 
   run:server:
     cmds:
-      - uv run unjelled serve {{.CLI_ARGS}}
+      - uv run jellywrap serve {{.CLI_ARGS}}
 
   docker:build:
     cmds:

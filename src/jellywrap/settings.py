@@ -25,16 +25,16 @@ class Settings:
 
     @classmethod
     def from_env(cls) -> Settings:
-        url = os.environ.get("UNJELLED_JELLYFIN_URL", "").rstrip("/")
-        key = os.environ.get("UNJELLED_JELLYFIN_KEY", "")
+        url = os.environ.get("JELLYWRAP_JELLYFIN_URL", "").rstrip("/")
+        key = os.environ.get("JELLYWRAP_JELLYFIN_KEY", "")
         if not url or not key:
-            raise ConfigError("UNJELLED_JELLYFIN_URL and UNJELLED_JELLYFIN_KEY must be set")
+            raise ConfigError("JELLYWRAP_JELLYFIN_URL and JELLYWRAP_JELLYFIN_KEY must be set")
         return cls(
             jellyfin_url=url,
             jellyfin_key=key,
-            tmdb_key=os.environ.get("UNJELLED_TMDB_KEY") or None,
-            data_dir=Path(os.environ.get("UNJELLED_DATA_DIR", "data")),
-            tz=os.environ.get("UNJELLED_TZ", "Europe/London"),
+            tmdb_key=os.environ.get("JELLYWRAP_TMDB_KEY") or None,
+            data_dir=Path(os.environ.get("JELLYWRAP_DATA_DIR", "data")),
+            tz=os.environ.get("JELLYWRAP_TZ", "Europe/London"),
         )
 
     @property

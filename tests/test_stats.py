@@ -2,9 +2,9 @@ from datetime import UTC, datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from unjelled.model import Play, User
-from unjelled.stats import Frame, mask, wrapped
-from unjelled.store import Store
+from jellywrap.model import Play, User
+from jellywrap.stats import Frame, mask, wrapped
+from jellywrap.store import Store
 
 
 def make_store(tmp_path: Path, names: list[str]) -> Store:
@@ -30,7 +30,7 @@ def test_reimported_episodes_are_counted_once_by_position(tmp_path):
 
 
 def test_film_reimported_under_a_new_id_is_still_yours(tmp_path):
-    from unjelled.model import Item
+    from jellywrap.model import Item
 
     store = Store(tmp_path / "f.db")
     library = Item("new", "Movie", "Superman", runtime=7200)
@@ -42,7 +42,7 @@ def test_film_reimported_under_a_new_id_is_still_yours(tmp_path):
 
 
 def test_specials_with_season_zero_keep_a_key(tmp_path):
-    from unjelled.model import Item
+    from jellywrap.model import Item
 
     store = Store(tmp_path / "s.db")
     library = Item(
@@ -61,7 +61,7 @@ def test_a_series_name_containing_a_dash_does_not_split(tmp_path):
 
 
 def test_two_live_films_with_the_same_title_stay_two(tmp_path):
-    from unjelled.model import Item
+    from jellywrap.model import Item
 
     store = Store(tmp_path / "d.db")
     library = {
@@ -79,7 +79,7 @@ def test_two_live_films_with_the_same_title_stay_two(tmp_path):
 
 
 def test_two_series_with_the_same_name_keep_separate_keys(tmp_path):
-    from unjelled.model import Item
+    from jellywrap.model import Item
 
     store = Store(tmp_path / "g.db")
     library = {
@@ -92,7 +92,7 @@ def test_two_series_with_the_same_name_keep_separate_keys(tmp_path):
 
 
 def test_a_name_shared_by_two_series_does_not_resolve_to_the_wrong_one(tmp_path):
-    from unjelled.model import Item
+    from jellywrap.model import Item
 
     store = Store(tmp_path / "h.db")
     library = {
@@ -118,7 +118,7 @@ def test_one_film_watched_under_two_retired_ids_counts_once(tmp_path):
 
 
 def test_reimport_of_an_ambiguous_show_uses_the_episode_title_to_resolve(tmp_path):
-    from unjelled.model import Item
+    from jellywrap.model import Item
 
     store = Store(tmp_path / "i.db")
     library = {
@@ -142,7 +142,7 @@ def test_all_films_keeps_a_title_for_an_unknown_id(tmp_path):
 
 
 def test_rank_shows_five_then_the_viewer_below_them(tmp_path):
-    from unjelled.stats import _rank
+    from jellywrap.stats import _rank
 
     scores = {"a": 100, "b": 90, "c": 80, "d": 70, "e": 60, "f": 50}
     fifth = _rank(scores, {"e": "alex"}, "e")
@@ -154,7 +154,7 @@ def test_rank_shows_five_then_the_viewer_below_them(tmp_path):
 
 
 def test_genre_widths_fill_the_card_even_when_the_tail_is_cut(tmp_path):
-    from unjelled.model import Item
+    from jellywrap.model import Item
 
     store = Store(tmp_path / "g.db")
     item = Item("e1", "Movie", "Seven", runtime=7200, genres=("A", "B", "C", "D", "E", "F", "G"))
@@ -167,7 +167,7 @@ def test_genre_widths_fill_the_card_even_when_the_tail_is_cut(tmp_path):
 
 
 def test_roundup_counts_films_shows_and_episodes(tmp_path):
-    from unjelled.model import Item
+    from jellywrap.model import Item
 
     store = Store(tmp_path / "r.db")
     library = {
@@ -203,7 +203,7 @@ def test_a_retired_film_gets_the_poster_found_by_title(tmp_path):
 
 
 def test_all_shows_counts_every_play_and_every_distinct_episode(tmp_path):
-    from unjelled.model import Item
+    from jellywrap.model import Item
 
     store = Store(tmp_path / "k.db")
     library = {
@@ -236,7 +236,7 @@ def test_streak_counts_days_and_the_longest_run(tmp_path):
 
 
 def test_age_names_the_average_release_year(tmp_path):
-    from unjelled.model import Item
+    from jellywrap.model import Item
 
     store = Store(tmp_path / "l.db")
     library = {
@@ -256,7 +256,7 @@ def test_age_names_the_average_release_year(tmp_path):
 
 
 def test_twin_names_the_closest_viewer_and_what_you_share(tmp_path):
-    from unjelled.model import Item
+    from jellywrap.model import Item
 
     store = Store(tmp_path / "m.db")
     library = {
@@ -276,7 +276,7 @@ def test_twin_names_the_closest_viewer_and_what_you_share(tmp_path):
 
 
 def test_bookends_are_the_first_film_and_the_first_show(tmp_path):
-    from unjelled.model import Item
+    from jellywrap.model import Item
 
     store = Store(tmp_path / "n.db")
     library = {
@@ -304,7 +304,7 @@ def test_names_show_two_letters_at_each_end():
 
 
 def test_character_matches_the_age_band(tmp_path):
-    from unjelled.model import Item
+    from jellywrap.model import Item
 
     store = Store(tmp_path / "ch.db")
     plays = [
@@ -318,7 +318,7 @@ def test_character_matches_the_age_band(tmp_path):
 
 
 def test_age_counts_a_film_logged_under_a_retired_id(tmp_path):
-    from unjelled.model import Item
+    from jellywrap.model import Item
 
     store = Store(tmp_path / "ag.db")
     plays = [
@@ -329,7 +329,7 @@ def test_age_counts_a_film_logged_under_a_retired_id(tmp_path):
 
 
 def test_the_split_always_adds_up(tmp_path):
-    from unjelled.model import Item
+    from jellywrap.model import Item
 
     store = Store(tmp_path / "s.db")
     library = {

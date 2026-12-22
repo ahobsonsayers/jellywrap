@@ -10,7 +10,7 @@ from .settings import ConfigError, Settings
 
 VERSION = "0.1.0"
 
-cli = typer.Typer(name="unjelled", help="A Jellyfin wrapped, as shareable cards", no_args_is_help=True)
+cli = typer.Typer(name="jellywrap", help="A Jellyfin wrapped, as shareable cards", no_args_is_help=True)
 
 
 @cli.command()
@@ -35,7 +35,7 @@ def serve(
     reload: bool = typer.Option(False, help="Enable auto-reload"),
 ) -> None:
     """Serve the page on localhost."""
-    uvicorn.run("unjelled.app:app", host=host, port=port, reload=reload)
+    uvicorn.run("jellywrap.app:app", host=host, port=port, reload=reload)
 
 
 @cli.command()

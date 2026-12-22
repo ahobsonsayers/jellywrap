@@ -2,8 +2,8 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from unjelled.model import Play
-from unjelled.viewings import group_viewings
+from jellywrap.model import Play
+from jellywrap.viewings import group_viewings
 
 START = datetime(2026, 1, 1, tzinfo=UTC)
 RUNTIME = 42 * 60

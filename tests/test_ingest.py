@@ -1,10 +1,10 @@
 from datetime import UTC, datetime
 from pathlib import Path
 
-from unjelled.ingest import ingest
-from unjelled.model import Play, User
-from unjelled.settings import Settings
-from unjelled.store import Store
+from jellywrap.ingest import ingest
+from jellywrap.model import Play, User
+from jellywrap.settings import Settings
+from jellywrap.store import Store
 
 
 class FakeJellyfin:

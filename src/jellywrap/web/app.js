@@ -1,4 +1,4 @@
-/* unjelled — renders the cards from /api/wrapped. No framework, no build step. */
+/* jellywrap — renders the cards from /api/wrapped. No framework, no build step. */
 
 const TOTAL = 16;
 
@@ -21,7 +21,7 @@ const splitBlock = (film, total) => {
 
 const SKINS = "abcdefghijl".split("");
 function frame(cardName, index, html) {
-  return `<section class="frame" data-card="${cardName}"><div class="card ${SKINS[(index - 1) % SKINS.length]}">${html}<div class="foot"><div>unjelled</div><div>${String(index).padStart(2, "0")} / ${TOTAL}</div></div></div></section>`;
+  return `<section class="frame" data-card="${cardName}"><div class="card ${SKINS[(index - 1) % SKINS.length]}">${html}<div class="foot"><div>jellywrap</div><div>${String(index).padStart(2, "0")} / ${TOTAL}</div></div></div></section>`;
 }
 
 function head(eyebrow, index) {
@@ -468,7 +468,7 @@ async function exportPack() {
       try {
         status.textContent = `rendering ${i + 1} / ${frames.length}`;
         const dataUrl = await htmlToImage.toPng(card, { width: 1080, height: 1350, pixelRatio: 2, cacheBust: false });
-        zip.file(`unjelled-${name}-${period}-${String(i + 1).padStart(2, "0")}.png`, dataUrl.split(",")[1], { base64: true });
+        zip.file(`jellywrap-${name}-${period}-${String(i + 1).padStart(2, "0")}.png`, dataUrl.split(",")[1], { base64: true });
       } finally {
         card.style.transform = previous;
       }
@@ -478,7 +478,7 @@ async function exportPack() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `unjelled-${name}-${period}.zip`;
+    a.download = `jellywrap-${name}-${period}.zip`;
     a.click();
     URL.revokeObjectURL(url);
     status.textContent = "done";

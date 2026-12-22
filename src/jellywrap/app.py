@@ -19,7 +19,7 @@ WEB = Path(__file__).parent / "web"
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
-    app = FastAPI(title="unjelled")
+    app = FastAPI(title="jellywrap")
 
     def configure() -> Settings:
         return settings or Settings.from_env()
@@ -27,7 +27,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def store() -> Store:
         cfg = configure()
         if not cfg.db_path.exists():
-            raise HTTPException(503, "no cache yet — run `unjelled ingest`")
+            raise HTTPException(503, "no cache yet — run `jellywrap ingest`")
         return Store(cfg.db_path)
 
     @app.get("/api/health")
