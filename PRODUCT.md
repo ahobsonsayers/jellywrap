@@ -39,20 +39,23 @@ hours because it trusts the raw duration column.
 Runs annually or per period, on the operator's machine, bound to localhost. Data
 comes from the Jellyfin admin API; posters are downloaded and cached beside the
 app; TMDB supplies actor portraits, which Jellyfin does not store. Configuration
-is three environment variables. Recaps leave the app only as 1080×1350 PNGs,
-posted by the person they describe.
+is environment only. Recaps leave the app only as 2160×2700 PNGs, posted by the
+person they describe.
 
 ## Capabilities and Constraints
 
-Thirteen cards per pack: hours and a year curve, the server total, favourite
-actor, genres, the viewer's shows, their films, most-watched films and shows
-across all users, session distribution, longest binge, peak hour, and a
-roundup. Every card stands alone, because any one may be posted alone.
+Sixteen cards per pack: hours and a year curve, film and TV counts, top shows,
+viewing streak, peak hour, sitting lengths, longest binge, genres, favourite cast
+member, server total, most-watched films, most-watched shows, viewing twin, first
+film and show, viewing age and character, and a roundup. Every card stands alone,
+because any one may be posted alone.
 
 Constraints: read-only against Jellyfin. No accounts, no hosting, no auth. No
 music, books, or podcasts — the data contains only films and episodes. The
-period dropdown defaults to the current year. A pack for someone else swaps the
-displayed username and leaves `You` alone.
+period dropdown defaults to the current year. `JELLYWRAP_CAN_SEE_OTHERS` controls
+which users see other users in stats and the picker; unlisted users see only
+themselves. A pack for someone else swaps the displayed username and leaves
+`You` alone.
 
 ## Brand Commitments
 

@@ -5,11 +5,13 @@ A Jellyfin wrapped: one year of one person's watching, as 16 shareable cards plu
 ## Run
 
 ```bash
-set -a && . ./.env && set +a     # Jellyfin URL/key, TMDB key, TZ
-uv run jellywrap ingest           # rebuilds data/cache.db over the admin API
-uv run jellywrap serve --port 8899  # port 8000 is free; 8765 is another service
+set -a && . ./.env && set +a          # Jellyfin URL/key, TMDB key, TZ, DATA_DIR, CAN_SEE_OTHERS
+uv sync
+uv run jellywrap ingest              # rebuilds data/cache.db over the admin API
+uv run jellywrap serve --port 8899   # port 8000 is free; 8765 is another service
 uv run pytest -q
 uv run ruff check src tests
+node --check src/jellywrap/web/app.js
 ```
 
 `?user=<name>&period=YYYY&only=N` on the page renders one user, one year, one card — that is how cards are screenshotted.
@@ -19,8 +21,12 @@ uv run ruff check src tests
 - `src/jellywrap/viewings.py` — the viewing rule. Duration decisions live only here.
 - `src/jellywrap/stats.py` — every number on every card, as pure functions.
 - `src/jellywrap/jellyfin.py`, `store.py`, `ingest.py` — API client, SQLite cache, rebuild.
+- `src/jellywrap/app.py`, `settings.py`, `cli.py` — HTTP API, environment config, CLI.
+- `src/jellywrap/model.py` — typed records for plays, items, users and viewings.
 - `src/jellywrap/tmdb.py` — actor portraits only (Jellyfin's person-image endpoints 404 on this server).
 - `src/jellywrap/web/` — `app.js` builds all cards, `cards.css` styles them, `vendor/` holds `html-to-image` and `jszip`.
+- `tests/` — pytest coverage for ingest, settings, stats and viewings.
+- `docs/demo.png` — synthetic README preview. Use fake names, titles and stats only.
 
 ## Rules that keep the numbers honest
 
@@ -33,16 +39,19 @@ uv run ruff check src tests
 - Films are counted as films, or by total hours across all films. Ranking one film against another by time is allowed.
 - Other users are masked to two letters each end (`al***ex`). The selected user is "You" in accent colour.
 - `JELLYWRAP_CAN_SEE_OTHERS` lists the usernames who can see other users in stats and the picker. `*` means everyone, empty means no one. Default picker user is the first listed user present, else the first cached user.
+- `wrapped()` returns `show_others`. When false, the frontend hides or rewords every cross-user claim and card: hero share, server total, genres average, clock average, all films, all shows, and viewing twin.
 - The personality on card 15 comes from the viewing age band, not from what the viewer watched. Three characters per band, picked by a stable hash of the user id.
 - Every card sentence is computed from stats. No hand-written claims about a person.
 
 ## Frontend notes
 
-- Cards are 1080×1350, rendered scaled to 720 wide.
+- Cards are 1080×1350, rendered scaled to 720 wide. Export is 2x at 2160×2700.
 - Card CSS is scoped with `[data-card="<name>"]`, not a class: `frame()` sets `data-card`, never a matching class.
 - Gradient text needs `padding-bottom` or descenders (j, g, y) are clipped.
 - `TOTAL = 16` in `app.js` drives the `NN / 16` stamp; adding a card means bumping it and the indices in the `render()` array.
+- The picker uses `meta.can_see_others` to decide whether to list all users or only the selected one. The selected user follows `?user=` when present, else `meta.default_user`.
+- There is no login. `JELLYWRAP_CAN_SEE_OTHERS` is a visibility rule, not authentication.
 
 ## Config
 
-Environment only, loaded from `.env` (gitignored, mode 600): `JELLYWRAP_JELLYFIN_URL`, `JELLYWRAP_JELLYFIN_KEY`, `JELLYWRAP_TMDB_KEY`, `JELLYWRAP_TZ`, `JELLYWRAP_DATA_DIR`, `JELLYWRAP_CAN_SEE_OTHERS`. Never print, log or copy a key value, and never send one to the browser.
+Environment only, loaded from `.env` (gitignored, mode 600): `JELLYWRAP_JELLYFIN_URL`, `JELLYWRAP_JELLYFIN_KEY`, `JELLYWRAP_TMDB_KEY`, `JELLYWRAP_TZ`, `JELLYWRAP_DATA_DIR`, `JELLYWRAP_CAN_SEE_OTHERS`. Never print, log or copy a key value, and never send one to the browser. Never commit `.env`, `data/`, real names, real viewing stats, or real poster and actor images.
