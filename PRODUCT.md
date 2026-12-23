@@ -14,7 +14,7 @@ the layout.
 
 ## Users
 
-One operator: alex, the admin of a home Jellyfin server. He runs the app on
+One operator: the admin of a home Jellyfin server. He runs the app on
 his own machine, picks a person from a dropdown, reads their cards, and exports
 the pack. People who watched something this year only ever see the
 images — they never open the app.
@@ -57,7 +57,7 @@ displayed username and leaves `You` alone.
 ## Brand Commitments
 
 Name: jellywrap. Voice: plain, factual, British spelling, no hype and no
-superlatives the data cannot support. Only alex and the pack's own owner are
+superlatives the data cannot support. Only the operator and the pack's own owner are
 ever named; every other account appears as its first and last character with
 three asterisks between them.
 
