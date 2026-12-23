@@ -1,6 +1,6 @@
-# jellywrap
+# Jellywrap
 
-jellywrap makes a Jellyfin Wrapped for your server: 16 recap cards for one
+Jellywrap makes a Jellyfin Wrapped for your server: 16 recap cards for one
 person's year of watching. You run it on your own machine, export the cards, and
 share the images with that person. They never need to open the app.
 
@@ -8,7 +8,7 @@ It reads the Playback Reporting plugin through a Jellyfin admin API key, correct
 the watch times, and compares the selected person with everyone else on the
 server. Other accounts are masked.
 
-![Two synthetic jellywrap cards for a demo viewer](docs/demo.png)
+![Two synthetic Jellywrap cards for a demo viewer](docs/demo.png)
 
 ## Run
 
@@ -52,7 +52,7 @@ The plugin records wall-clock time, so a paused client keeps counting and a
 rewind writes another row for the same episode. That makes the raw totals about a
 third too high.
 
-jellywrap corrects for this before counting:
+Jellywrap corrects for this before counting:
 
 - A viewing is capped once at the item runtime × 1.02.
 - Rewind fragments merge into one viewing.
