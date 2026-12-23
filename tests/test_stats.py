@@ -3,7 +3,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from jellywrap.model import Play, User
-from jellywrap.stats import Frame, mask, wrapped
+from jellywrap.stats import Frame, alias_name, display_names, wrapped
 from jellywrap.store import Store
 
 
@@ -39,23 +39,6 @@ def test_film_reimported_under_a_new_id_is_still_yours(tmp_path):
     films = wrapped(store, "u1", "2026")["cards"]["all_films"]
     assert films[0]["name"] == "Superman"
     assert films[0]["you"] is True
-
-
-def test_show_others_hides_other_users_when_false(tmp_path):
-    store = Store(tmp_path / "h.db")
-    plays = [
-        Play(datetime(2026, 3, 1, tzinfo=UTC), "u1", "a", "Movie", "Mine", "Kodi", "TV", 3600, 3600),
-        Play(datetime(2026, 3, 2, tzinfo=UTC), "u2", "b", "Movie", "Theirs", "Kodi", "TV", 3600, 3600),
-    ]
-    store.replace(plays, [User("u1", "alex"), User("u2", "sam")], {}, {})
-
-    hidden = wrapped(store, "u1", "2026", show_others=False)["cards"]
-    assert hidden["server"]["people"] == 1
-    assert [film["name"] for film in hidden["all_films"]] == ["Mine"]
-
-    shown = wrapped(store, "u1", "2026", show_others=True)["cards"]
-    assert shown["server"]["people"] == 2
-    assert [film["name"] for film in shown["all_films"]] == ["Mine", "Theirs"]
 
 
 def test_specials_with_season_zero_keep_a_key(tmp_path):
@@ -314,10 +297,38 @@ def test_bookends_are_the_first_film_and_the_first_show(tmp_path):
     assert ends["show"]["at"] == "2026-01-03"
 
 
-def test_names_show_two_letters_at_each_end():
-    assert mask("beth") == "be***th"
-    assert mask("alex") == "al***ex"
-    assert mask("leo") == "l***"
+def test_display_names_gives_stable_two_word_aliases():
+    users = [User("u1", "alex"), User("u2", "beth")]
+    names = display_names(users, "u1")
+    alias = names["u2"]
+    assert names["u1"] == "alex"
+    assert alias == alias_name("u2")
+    assert alias == display_names(list(reversed(users)), "u1")["u2"]
+    first, last = alias.split(" ")
+    assert first[0].isupper()
+    assert last[0].isupper()
+
+
+def test_display_names_resolves_alias_collisions():
+    users = [User("u24", "alex"), User("u372", "beth"), User("owner", "Owner")]
+    assert alias_name("u24") == alias_name("u372")
+    names = display_names(users, "owner")
+    assert names["u24"] != names["u372"]
+    assert names == display_names(list(reversed(users)), "owner")
+
+
+def test_wrapped_shows_other_users_under_aliases(tmp_path):
+    store = Store(tmp_path / "alias.db")
+    plays = [
+        Play(datetime(2026, 3, 1, tzinfo=UTC), "u1", "a", "Movie", "Mine", "Kodi", "TV", 3600, 3600),
+        Play(datetime(2026, 3, 2, tzinfo=UTC), "u2", "b", "Movie", "Theirs", "Kodi", "TV", 3600, 3600),
+    ]
+    store.replace(plays, [User("u1", "alex"), User("u2", "beth")], {}, {})
+    cards = wrapped(store, "u1", "2026")["cards"]
+    names = {row["name"] for row in cards["server"]["leaders"]}
+    assert cards["server"]["people"] == 2
+    assert alias_name("u2") in names
+    assert "beth" not in names
 
 
 def test_character_matches_the_age_band(tmp_path):

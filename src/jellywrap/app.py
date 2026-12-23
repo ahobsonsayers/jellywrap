@@ -11,7 +11,7 @@ from fastapi.staticfiles import StaticFiles
 
 from .jellyfin import Jellyfin
 from .model import User
-from .settings import Settings, can_see_others
+from .settings import Settings
 from .stats import wrapped
 from .store import Store
 from .tmdb import Tmdb
@@ -76,10 +76,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if not chosen:
             raise HTTPException(404, f"unknown user {user}")
 
-        show_others = can_see_others(chosen.name, cfg.can_see_others)
         year = period or str(max((p.at.year for p in st.plays()), default=2025))
         try:
-            payload = wrapped(st, chosen.id, year, cfg.tz, show_others=show_others)
+            payload = wrapped(st, chosen.id, year, cfg.tz)
         except Exception as exc:  # surface a readable error instead of a stack trace in the page
             raise HTTPException(400, str(exc)) from exc
         return JSONResponse(payload)

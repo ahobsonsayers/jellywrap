@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import statistics
-from collections import Counter, defaultdict
+from collections import defaultdict
 from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
@@ -18,26 +19,112 @@ MONTHS_LONG = [
     "January", "February", "March", "April", "May", "June",
     "July", "August", "September", "October", "November", "December",
 ]
+ALIAS_ADJECTIVES = (
+    "Amber", "Ancient", "Ardent", "Autumn", "Basking", "Bold", "Brave", "Breezy",
+    "Bright", "Brisk", "Brooding", "Bubbly", "Calm", "Candid", "Carefree", "Cheerful",
+    "Clever", "Cloudy", "Cobbled", "Comfy", "Cool", "Copper", "Coral", "Cosy",
+    "Crafty", "Creamy", "Crisp", "Curious", "Dainty", "Dapper", "Daring", "Dazzling",
+    "Deep", "Dewy", "Diligent", "Dotted", "Dreamy", "Drifting", "Dusky", "Dusty",
+    "Eager", "Earnest", "Earthy", "Easy", "Ebony", "Elated", "Electric", "Elegant",
+    "Ember", "Emerald", "Endless", "Energetic", "Epic", "Ethereal", "Even", "Fabled",
+    "Faint", "Fair", "Faithful", "Fancy", "Fearless", "Feathery", "Festive", "Fiery",
+    "Fine", "Fluffy", "Foggy", "Fond", "Forest", "Forgotten", "Fragrant", "Free",
+    "Fresh", "Friendly", "Frosty", "Frugal", "Furry", "Fuzzy", "Gentle", "Gilded",
+    "Glad", "Gleaming", "Glowing", "Golden", "Good", "Graceful", "Grand", "Grassy",
+    "Great", "Green", "Gritty", "Groovy", "Growing", "Handy", "Happy", "Hardy",
+    "Harmonic", "Hazy", "Hazel", "Hearty", "Heavenly", "Helpful", "Hidden", "Highland",
+    "Hollow", "Honest", "Honey", "Hopeful", "Horizon", "Humble", "Humming", "Icy",
+    "Idle", "Imperial", "Indigo", "Innocent", "Intrepid", "Iridescent", "Ivory", "Jade",
+    "Jaunty", "Jolly", "Joyful", "Jubilant", "Keen", "Kindly", "Lacy", "Laughing",
+    "Lavender", "Leafy", "Lean", "Lemon", "Lively", "Lofty", "Lonely", "Long",
+    "Lucky", "Luminous", "Lunar", "Lush", "Magical", "Mellow", "Melodic", "Merry",
+    "Mighty", "Mild", "Milky", "Mindful", "Minty", "Mirthful", "Misty", "Modern",
+    "Modest", "Moonlit", "Morning", "Mossy", "Mountain", "Muted", "Mystic", "Nautical",
+    "Neat", "Nested", "New", "Nimble", "Noble", "Noisy", "Northern", "Nurturing",
+    "Oaky", "Ocean", "Olive", "Opal", "Open", "Orange", "Orchard", "Organic",
+    "Original", "Outgoing", "Painted", "Patient", "Peaceful", "Peachy", "Pearl", "Pebbled",
+    "Peppery", "Perky", "Petite", "Pine", "Pink", "Placid", "Playful", "Pleasant",
+    "Plucky", "Polar", "Polished", "Polite", "Ponder", "Poppy", "Practical", "Precious",
+    "Prim", "Prismatic", "Proud", "Puffy", "Punchy", "Pure", "Purple", "Quaint",
+    "Quick", "Quiet", "Radiant", "Rainy", "Rapid", "Rare", "Raspberry", "Rational",
+    "Raven", "Ready", "Red", "Refined", "Regal", "Relaxed", "Reliable", "Remote",
+    "Restful", "Rich", "Ripe", "Rising", "Roaming", "Robust", "Rolling", "Rosy",
+    "Round", "Royal", "Ruby", "Rugged", "Rustic", "Saffron", "Sage", "Sandy",
+    "Sapphire", "Savory", "Scarlet", "Scenic", "Sea", "Seasonal", "Serene", "Shady",
+    "Sharp", "Shimmering", "Shining", "Silent", "Silken", "Silly", "Silver", "Simple",
+    "Sincere", "Skipping", "Sleepy", "Slight", "Slim", "Smart", "Smiling", "Smoky",
+    "Smooth", "Snowy", "Soft", "Solar", "Solid", "Sonic", "Soothing", "Sound",
+    "Southern", "Spacious", "Sparkling", "Speedy", "Spicy", "Spiral", "Spirited", "Spotted",
+    "Spring", "Sprightly", "Spry", "Stalwart", "Starry", "Steady", "Steamy", "Stellar",
+    "Still", "Stone", "Stormy", "Strange", "Strawberry", "Striking", "Strong", "Sunny",
+    "Super", "Supersonic", "Sure", "Swirling", "Swift", "Sylvan", "Tall", "Tame",
+    "Tangled", "Tangy", "Tender", "Thankful", "Thatch", "Thick", "Thoughtful", "Thriving",
+    "Tidy", "Tiled", "Timber", "Tiny", "Toasty", "Tolerant", "Topaz", "Topsy",
+    "Tough", "Tranquil", "Traveling", "Tremendous", "Tricky", "True", "Trusty", "Twilight",
+    "Twinkling", "Ultimate", "Umber", "Unbound", "Understanding", "Unexpected", "Upbeat", "Uplifted",
+    "Urban", "Valiant", "Velvet", "Verdant", "Vibrant", "Vintage", "Violet", "Vital",
+    "Vivacious", "Vocal", "Voyaging", "Wandering", "Warm", "Watchful", "Watery", "Wavy",
+    "Wealthy", "Weathered", "Wee", "Welcome", "Whispering", "White", "Whole", "Wild",
+    "Willing", "Willow", "Windy", "Winding", "Winged", "Winner", "Winter", "Wise",
+    "Witty", "Wondrous", "Wooden", "Woolly", "Working", "Woven", "Wry", "Yellow",
+    "Yielding", "Young", "Zany", "Zealous", "Zesty", "Zigzag", "Zippy",
+)
+ALIAS_ANIMALS = (
+    "Badger", "Beaver", "Bison", "Boar", "Camel", "Capybara", "Caribou", "Cat",
+    "Cattle", "Chameleon", "Cheetah", "Chipmunk", "Cobra", "Cougar", "Coyote", "Crab",
+    "Crane", "Cricket", "Crocodile", "Crow", "Cuckoo", "Deer", "Dingo", "Dog",
+    "Dolphin", "Donkey", "Dove", "Duck", "Eagle", "Echidna", "Eel", "Egret",
+    "Elephant", "Elk", "Emu", "Falcon", "Ferret", "Finch", "Firefly", "Flamingo",
+    "Fly", "Fox", "Frog", "Gazelle", "Gecko", "Gerbil", "Gibbon", "Giraffe",
+    "Gnat", "Goat", "Goldfinch", "Goose", "Gopher", "Gorilla", "Grasshopper", "Grebe",
+    "Grouse", "Gull", "Hamster", "Hare", "Hawk", "Hedgehog", "Heron", "Herring",
+    "Hippo", "Hornet", "Horse", "Hound", "Hummingbird", "Hyena", "Ibex", "Ibis",
+    "Iguana", "Impala", "Jackal", "Jaguar", "Jay", "Jellyfish", "Kestrel", "Kingfisher",
+    "Kiwi", "Koala", "Komodo", "Kookaburra", "Krill", "Ladybird", "Lamb", "Lark",
+    "Lemur", "Leopard", "Lion", "Lizard", "Llama", "Lobster", "Locust", "Loon",
+    "Lorikeet", "Lynx", "Macaw", "Magpie", "Mallard", "Manatee", "Mandrill", "Mantis",
+    "Marmot", "Marten", "Meerkat", "Mink", "Minnow", "Mockingbird", "Mole", "Mongoose",
+    "Monkey", "Moose", "Moth", "Mouse", "Mule", "Narwhal", "Newt", "Nightjar",
+    "Ocelot", "Octopus", "Okapi", "Opossum", "Orangutan", "Orca", "Oriole", "Osprey",
+    "Ostrich", "Otter", "Owl", "Oyster", "Panda", "Panther", "Parrot", "Partridge",
+    "Peacock", "Pelican", "Penguin", "Perch", "Pheasant", "Pike", "Pigeon", "Piranha",
+    "Platypus", "Plover", "Pony", "Porcupine", "Porpoise", "Puffin", "Puma", "Quail",
+    "Quokka", "Rabbit", "Raccoon", "Rail", "Ram", "Rat", "Raven", "Reindeer",
+    "Rhino", "Robin", "Rooster", "Salamander", "Salmon", "Sandpiper", "Sardine", "Scallop",
+    "Scorpion", "Seahorse", "Seal", "Serval", "Shark", "Sheep", "Shrew", "Skunk",
+    "Sloth", "Slug", "Snail", "Snake", "Sparrow", "Spider", "Squid", "Squirrel",
+    "Stag", "Starfish", "Starling", "Stork", "Sturgeon", "Swallow", "Swan", "Swift",
+    "Tapir", "Tarantula", "Termite", "Tern", "Thrush", "Tiger", "Toad", "Tortoise",
+    "Toucan", "Trout", "Turkey", "Turtle", "Vulture", "Wallaby", "Walrus", "Wasp",
+    "Weasel", "Whale", "Whippet", "Wombat", "Woodpecker", "Worm", "Wren", "Yak",
+    "Zebra",
+)
 
 
-def mask(name: str) -> str:
-    """First and last two characters, e.g. beth -> be***th."""
-    if len(name) <= 3:
-        return name[0] + "***"
-    return f"{name[:2]}***{name[-2:]}"
+def alias_name(user_id: str, attempt: int = 0) -> str:
+    """Stable two-word alias for a user id, e.g. Amber Otter."""
+    seed = user_id if attempt == 0 else f"{user_id}:{attempt}"
+    digest = hashlib.sha1(seed.encode()).digest()
+    adjective = ALIAS_ADJECTIVES[int.from_bytes(digest[:4], "big") % len(ALIAS_ADJECTIVES)]
+    animal = ALIAS_ANIMALS[int.from_bytes(digest[4:8], "big") % len(ALIAS_ANIMALS)]
+    return f"{adjective} {animal}"
 
 
 def display_names(users: list[User], viewer_id: str) -> dict[str, str]:
-    """Owner keeps their name; everyone else is masked, collisions suffixed."""
+    """Owner keeps their name; everyone else gets a stable alias."""
     out: dict[str, str] = {}
-    used: Counter[str] = Counter()
+    used: set[str] = set()
     for user in sorted(users, key=lambda u: u.id):
         if user.id == viewer_id:
             out[user.id] = user.name
             continue
-        base = mask(user.name)
-        used[base] += 1
-        out[user.id] = base if used[base] == 1 else f"{base}{used[base]}"
+        attempt = 0
+        alias = alias_name(user.id)
+        while alias in used:
+            attempt += 1
+            alias = alias_name(user.id, attempt)
+        used.add(alias)
+        out[user.id] = alias
     return out
 
 
@@ -182,17 +269,12 @@ def _sessions(viewings: list[Viewing], viewer_id: str) -> list[dict]:
 EPISODE_NAME = re.compile(r"^(?P<series>.+?) - s(?P<season>\d+)e(?P<episode>\d+)")
 
 
-def wrapped(
-    store: Store, viewer_id: str, period: str, tz_name: str = "Europe/London", show_others: bool = True
-) -> dict:
+def wrapped(store: Store, viewer_id: str, period: str, tz_name: str = "Europe/London") -> dict:
     tz = ZoneInfo(tz_name)
     frame = Frame(store, tz)
     start, end = period_bounds(period, tz)
     viewings = [v for v in frame.viewings if _in(v.first, start, end)]
     mine = [v for v in viewings if v.user_id == viewer_id]
-    if not show_others:
-        viewings = mine
-
     names = display_names(frame.users, viewer_id)
     owner = names.get(viewer_id, "You")
 
@@ -216,7 +298,6 @@ def wrapped(
         "user": {"id": viewer_id, "name": owner},
         "period": period,
         "server": frame.meta.get("server_name", ""),
-        "show_others": show_others,
         "cards": {
             "hero": _hero(frame, mine, mine_h, total_h, tz),
             "server": _server_card(total_h, film_h, hours, people),
