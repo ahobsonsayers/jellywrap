@@ -1,12 +1,12 @@
 # jellywrap
 
-Turns one year of a Jellyfin server's playback history into 16 cards for one
-viewer. Other accounts appear masked, and the app only reads from Jellyfin.
+jellywrap makes a Jellyfin Wrapped for your server: 16 recap cards for one
+person's year of watching. You run it on your own machine, export the cards, and
+share the images with that person. They never need to open the app.
 
-It needs a Jellyfin admin API key and the Playback Reporting plugin. Run it for
-server admins only: it has no login. By default a user sees only their own stats
-and picker entry. Set `JELLYWRAP_CAN_SEE_OTHERS` to let listed usernames see
-other users, or `*` for everyone.
+It reads the Playback Reporting plugin through a Jellyfin admin API key, corrects
+the watch times, and compares the selected person with everyone else on the
+server. Other accounts are masked.
 
 ![Two synthetic jellywrap cards for a demo viewer](docs/demo.png)
 
@@ -20,10 +20,16 @@ uv run jellywrap serve  # http://127.0.0.1:8000
 ```
 
 `ingest` reads the playback history over the admin API and builds
-`data/cache.db`. `serve` binds to localhost with no authentication.
+`data/cache.db`. `serve` starts the app on localhost. There is no login, so only
+the server owner should run it.
 
-Pick a user and a period, then **Export pack** to download a zip of 16 PNGs at
-2160×2700.
+Pick a user and a period, then click **Export pack** to download a zip of 16
+PNGs at 2160×2700. Send the zip to the person whose cards they are.
+
+By default each user's cards show only their own stats, and the picker lists only
+them. To make full packs with the server comparisons, set
+`JELLYWRAP_CAN_SEE_OTHERS` to `*`, or list the usernames you want to have full
+cards. The app has no login, so keep it local and share only the exported images.
 
 ## Configuration
 
@@ -42,9 +48,9 @@ Keys stay on the server and are never sent to the browser.
 
 ## Why the numbers differ from Jellyfin
 
-The plugin records wall-clock time. A paused client keeps counting, and a rewind
-writes another row for the same episode, so raw totals are about a third too
-high.
+The plugin records wall-clock time, so a paused client keeps counting and a
+rewind writes another row for the same episode. That makes the raw totals about a
+third too high.
 
 jellywrap corrects for this before counting:
 
