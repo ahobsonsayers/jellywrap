@@ -32,6 +32,7 @@ uv run ruff check src tests
 - Rank shows by episode count, never by time. Hours belong to the whole year of TV, not to one series.
 - Films are counted as films, or by total hours across all films. Ranking one film against another by time is allowed.
 - Other users are masked to two letters each end (`al***ex`). The selected user is "You" in accent colour.
+- `JELLYWRAP_CAN_SEE_OTHERS` lists the usernames who can see other users in stats and the picker. `*` means everyone, empty means no one. Default picker user is the first listed user present, else the first cached user.
 - The personality on card 15 comes from the viewing age band, not from what the viewer watched. Three characters per band, picked by a stable hash of the user id.
 - Every card sentence is computed from stats. No hand-written claims about a person.
 
@@ -44,4 +45,4 @@ uv run ruff check src tests
 
 ## Config
 
-Environment only, loaded from `.env` (gitignored, mode 600): `JELLYWRAP_JELLYFIN_URL`, `JELLYWRAP_JELLYFIN_KEY`, `JELLYWRAP_TMDB_KEY`, `JELLYWRAP_TZ`. Never print, log or copy a key value, and never send one to the browser.
+Environment only, loaded from `.env` (gitignored, mode 600): `JELLYWRAP_JELLYFIN_URL`, `JELLYWRAP_JELLYFIN_KEY`, `JELLYWRAP_TMDB_KEY`, `JELLYWRAP_TZ`, `JELLYWRAP_DATA_DIR`, `JELLYWRAP_CAN_SEE_OTHERS`. Never print, log or copy a key value, and never send one to the browser.

@@ -41,6 +41,23 @@ def test_film_reimported_under_a_new_id_is_still_yours(tmp_path):
     assert films[0]["you"] is True
 
 
+def test_show_others_hides_other_users_when_false(tmp_path):
+    store = Store(tmp_path / "h.db")
+    plays = [
+        Play(datetime(2026, 3, 1, tzinfo=UTC), "u1", "a", "Movie", "Mine", "Kodi", "TV", 3600, 3600),
+        Play(datetime(2026, 3, 2, tzinfo=UTC), "u2", "b", "Movie", "Theirs", "Kodi", "TV", 3600, 3600),
+    ]
+    store.replace(plays, [User("u1", "alex"), User("u2", "sam")], {}, {})
+
+    hidden = wrapped(store, "u1", "2026", show_others=False)["cards"]
+    assert hidden["server"]["people"] == 1
+    assert [film["name"] for film in hidden["all_films"]] == ["Mine"]
+
+    shown = wrapped(store, "u1", "2026", show_others=True)["cards"]
+    assert shown["server"]["people"] == 2
+    assert [film["name"] for film in shown["all_films"]] == ["Mine", "Theirs"]
+
+
 def test_specials_with_season_zero_keep_a_key(tmp_path):
     from jellywrap.model import Item
 

@@ -182,12 +182,17 @@ def _sessions(viewings: list[Viewing], viewer_id: str) -> list[dict]:
 EPISODE_NAME = re.compile(r"^(?P<series>.+?) - s(?P<season>\d+)e(?P<episode>\d+)")
 
 
-def wrapped(store: Store, viewer_id: str, period: str, tz_name: str = "Europe/London") -> dict:
+def wrapped(
+    store: Store, viewer_id: str, period: str, tz_name: str = "Europe/London", show_others: bool = True
+) -> dict:
     tz = ZoneInfo(tz_name)
     frame = Frame(store, tz)
     start, end = period_bounds(period, tz)
     viewings = [v for v in frame.viewings if _in(v.first, start, end)]
     mine = [v for v in viewings if v.user_id == viewer_id]
+    if not show_others:
+        viewings = mine
+
     names = display_names(frame.users, viewer_id)
     owner = names.get(viewer_id, "You")
 
@@ -211,6 +216,7 @@ def wrapped(store: Store, viewer_id: str, period: str, tz_name: str = "Europe/Lo
         "user": {"id": viewer_id, "name": owner},
         "period": period,
         "server": frame.meta.get("server_name", ""),
+        "show_others": show_others,
         "cards": {
             "hero": _hero(frame, mine, mine_h, total_h, tz),
             "server": _server_card(total_h, film_h, hours, people),

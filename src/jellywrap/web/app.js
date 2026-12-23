@@ -48,7 +48,9 @@ function heroCard(d, name, index) {
         <div class="huge">${Math.round(d.hours)}</div>
         <div class="unit">hours</div>
       </div>
-      <div class="sub">That is <b>${d.days} days</b> — <b>${(d.share * 100).toFixed(1)}%</b> of all content watched by everyone.</div>
+      <div class="sub">${d.showOthers
+        ? `That is <b>${d.days} days</b> — <b>${(d.share * 100).toFixed(1)}%</b> of all content watched by everyone.`
+        : `That is <b>${d.days} days</b> watched.`}</div>
       <div>
         <svg class="chart" viewBox="0 0 900 300" preserveAspectRatio="none">
           <defs><linearGradient id="ag" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#FF9BD2" stop-opacity=".55"/><stop offset="100%" stop-color="#9F7BFF" stop-opacity=".02"/></linearGradient><linearGradient id="lg" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#9F7BFF"/><stop offset="100%" stop-color="#FF9BD2"/></linearGradient></defs>
@@ -65,6 +67,7 @@ function heroCard(d, name, index) {
 
 /* ---------- 02 all users ---------- */
 function serverCard(d, index) {
+  if (!d.showOthers) return frame("server", index, `${head("all users · " + d.periodLabel, index)}<div class="mid"><div class="empty">Other users are hidden.</div></div>`);
   const filmPct = d.hours ? (d.film_hours / d.hours) * 100 : 50;
   const all = d.leaders.concat(d.me ? [d.me] : []);
   const max = Math.max(...all.map((l) => l.value), 1);
@@ -106,10 +109,14 @@ function genresCard(d, index) {
     list
       .map((g, i) => `<div style="width:${g.width}%;background:${GENRE_COLOURS[i] || "#2A2340"}"></div>`)
       .join("");
+  const avgRow = d.showOthers
+    ? `<div class="srow"><div class="slab"><div>Average</div></div><div class="sbar">${bar(d.all)}</div></div>`
+    : "";
   const legend = d.mine
     .map((g, i) => {
       const all = d.all.find((x) => x.name === g.name);
-      return `<div><span class="sw" style="background:${GENRE_COLOURS[i] || "#2A2340"}"></span>${esc(g.name)}<b>${g.hours || "<1"} h <span>/ ${all ? (all.hours || "<1") + " h" : "–"}</span></b></div>`;
+      const compare = d.showOthers ? ` <span>/ ${all ? (all.hours || "<1") + " h" : "–"}</span>` : "";
+      return `<div><span class="sw" style="background:${GENRE_COLOURS[i] || "#2A2340"}"></span>${esc(g.name)}<b>${g.hours || "<1"} h${compare}</b></div>`;
     })
     .join("");
   return frame("genres", index, `
@@ -118,9 +125,9 @@ function genresCard(d, index) {
       <div class="kicker">Genres, by watch time</div>
       <div style="display:flex;flex-direction:column;gap:26px">
         <div class="srow"><div class="slab"><div>You</div></div><div class="sbar">${bar(d.mine)}</div></div>
-        <div class="srow"><div class="slab"><div>Average</div></div><div class="sbar">${bar(d.all)}</div></div>
+        ${avgRow}
       </div>
-      <div class="lghead">You / average</div>
+      <div class="lghead">${d.showOthers ? "You / average" : "Your watch time"}</div>
       <div class="lgen">${legend}</div>
     </div>`);
 }
@@ -161,6 +168,7 @@ function showsCard(d, index) {
 
 /* ---------- 07 all films ---------- */
 function allFilmsCard(d, index) {
+  if (!d.showOthers) return frame("all-films", index, `${head("All users · films · " + d.periodLabel, index)}<div class="mid"><div class="empty">Other users are hidden.</div></div>`);
   const max = Math.max(...d.map((f) => f.people), 1);
   const rows = d.map((f) => `
     <div class="prow">${img(f.id)}<div class="pcol">
@@ -173,6 +181,7 @@ function allFilmsCard(d, index) {
 
 /* ---------- 08 all shows ---------- */
 function allShowsCard(d, index) {
+  if (!d.showOthers) return frame("all-shows", index, `${head("All users · shows · " + d.periodLabel, index)}<div class="mid"><div class="empty">Other users are hidden.</div></div>`);
   const maxPeople = Math.max(...d.map((s) => s.people), 1);
   const maxEpisodes = Math.max(...d.map((s) => s.plays), 1);
   const rows = d.map((s) => {
@@ -223,15 +232,22 @@ function clockCard(d, index) {
   const pts = d.all.map((v, i) => `${((i * 900) / 23).toFixed(1)},${(330 * (1 - v / maxAll)).toFixed(1)}`).join(" ");
   const maxMine = Math.max(...d.mine, 1);
   const bars = d.mine.map((v) => `<div class="hb" style="height:${Math.max(1, Math.round((v / maxMine) * 100))}%"></div>`).join("");
+  const allLine = d.showOthers
+    ? `<svg viewBox="0 0 900 330" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;overflow:visible"><polyline points="${pts}" fill="none" stroke="#A8D8EA" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round" stroke-opacity=".85"/></svg>`
+    : "";
+  const allPeak = d.showOthers ? `<div class="sub">All users peak at <b>${String(d.all_peak).padStart(2, "0")}:00</b>.</div>` : "";
+  const chartkey = d.showOthers
+    ? `<div class="chartkey"><span class="kbar"></span>You<span class="kline"></span>All users average</div>`
+    : `<div class="chartkey"><span class="kbar"></span>You</div>`;
   return frame("clock", index, `
     ${head("clock · " + d.periodLabel, index)}
     <div class="mid">
       <div class="kicker">Your peak hour</div>
       <div><div class="huge sm">${String(d.peak).padStart(2, "0")}:00</div><div class="unit">to ${String((d.peak + 1) % 24).padStart(2, "0")}:00</div></div>
-      <div class="sub">All users peak at <b>${String(d.all_peak).padStart(2, "0")}:00</b>.</div>
-      <div class="hours"><svg viewBox="0 0 900 330" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;overflow:visible"><polyline points="${pts}" fill="none" stroke="#A8D8EA" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round" stroke-opacity=".85"/></svg>${bars}</div>
+      ${allPeak}
+      <div class="hours">${allLine}${bars}</div>
       <div class="mlab"><div>00</div><div>06</div><div>12</div><div>18</div><div>23</div></div>
-      <div class="chartkey"><span class="kbar"></span>You<span class="kline"></span>All users average</div>
+      ${chartkey}
     </div>`);
 }
 
@@ -268,7 +284,7 @@ function streakCard(d, index) {
 
 /* ---------- 14 twin ---------- */
 function twinCard(d, index) {
-  if (!d || !d.name) return frame("twin", index, `${head("twin · " + d.periodLabel, index)}<div class="mid"><div class="empty">Nobody else's year looks like yours.</div></div>`);
+  if (!d || !d.name) return frame("twin", index, `${head("twin · " + d.periodLabel, index)}<div class="mid"><div class="empty">${d && d.showOthers === false ? "Other users are hidden." : "Nobody else's year looks like yours."}</div></div>`);
   const list = d.examples.map((t) => `<li>${esc(t)}</li>`).join("");
   return frame("twin", index, `
     ${head("twin · " + d.periodLabel, index)}
@@ -378,7 +394,7 @@ async function render(params) {
   const c = payload.cards;
   const name = payload.user.name;
   const periodLabel = payload.period === "all" ? "all time" : payload.period;
-  const ctx = { periodLabel, owner: name };
+  const ctx = { periodLabel, owner: name, showOthers: payload.show_others !== false };
 
   const hero = { ...c.hero, ...ctx };
   // Never draw a partial current month: it reads as a collapse, not a trend.
@@ -387,8 +403,8 @@ async function render(params) {
   const server = { ...c.server, ...ctx, owner: name };
   const genres = { ...c.genres, ...ctx, mineHours: c.hero.hours, allHours: c.server.hours };
   const films = { ...c.films, ...ctx, film_hours: c.hero.film_hours, hours: c.hero.hours };
-  const allFilms = Object.assign([], c.all_films, { periodLabel });
-  const allShows = Object.assign([], c.all_shows, { periodLabel, peopleTotal: c.server.people });
+  const allFilms = Object.assign([], c.all_films, { periodLabel, showOthers: ctx.showOthers });
+  const allShows = Object.assign([], c.all_shows, { periodLabel, showOthers: ctx.showOthers, peopleTotal: c.server.people });
   const sitting = { ...c.sitting, ...ctx };
   const binge = { ...c.binge, ...ctx };
   const clock = { ...c.clock, ...ctx };
@@ -490,20 +506,37 @@ async function exportPack() {
 }
 
 /* ---------- boot ---------- */
+function canSeeAll(meta, name) {
+  if (meta.can_see_others.includes("*")) return true;
+  const allowed = meta.can_see_others.map((user) => user.toLowerCase());
+  return allowed.includes(String(name).toLowerCase());
+}
+
+function fillUsers(meta, select, selected) {
+  const visible = canSeeAll(meta, selected)
+    ? meta.users
+    : meta.users.filter((user) => user.name === selected);
+  select.innerHTML = visible.map((u) => `<option value="${esc(u.name)}">${esc(u.name)}</option>`).join("");
+  select.value = selected;
+}
+
 async function boot() {
+  const params = new URLSearchParams(location.search);
   const meta = await (await fetch("/api/meta")).json();
   const userSelect = document.getElementById("user");
-  userSelect.innerHTML = meta.users.map((u) => `<option value="${esc(u.name)}">${esc(u.name)}</option>`).join("");
-  userSelect.value = meta.default_user;
+  const requested = params.get("user") || meta.default_user;
+  const selected = meta.users.some((user) => user.name === requested) ? requested : meta.default_user;
+  fillUsers(meta, userSelect, selected);
 
   const periodSelect = document.getElementById("period");
   periodSelect.innerHTML = meta.years.map((y) => `<option value="${y}">${y}</option>`).join("") + '<option value="all">All time</option>';
 
-  const params = new URLSearchParams(location.search);
-  if (params.get("user")) userSelect.value = params.get("user");
   if (params.get("period")) periodSelect.value = params.get("period");
 
-  const run = () => render({ user: userSelect.value, period: periodSelect.value });
+  const run = () => {
+    fillUsers(meta, userSelect, userSelect.value);
+    render({ user: userSelect.value, period: periodSelect.value });
+  };
   userSelect.addEventListener("change", run);
   periodSelect.addEventListener("change", run);
   document.getElementById("export").addEventListener("click", exportPack);

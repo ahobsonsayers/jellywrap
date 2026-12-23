@@ -10,12 +10,22 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from .jellyfin import Jellyfin
-from .settings import Settings
+from .model import User
+from .settings import Settings, can_see_others
 from .stats import wrapped
 from .store import Store
 from .tmdb import Tmdb
 
 WEB = Path(__file__).parent / "web"
+
+
+def default_user_name(users: list[User], can_see_others: tuple[str, ...]) -> str:
+    by_name = {u.name.lower(): u.name for u in users}
+    for user in can_see_others:
+        if user.lower() in by_name:
+            return by_name[user.lower()]
+
+    return users[0].name if users else ""
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -50,8 +60,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "server": st.meta().get("server_name", ""),
             "ingested_at": st.meta().get("ingested_at", ""),
             "years": years,
-            "default_user": next((u.name for u in users if u.name == "alex"), users[0].name if users else ""),
+            "default_user": default_user_name(users, cfg.can_see_others),
             "users": [{"id": u.id, "name": u.name} for u in users],
+            "can_see_others": list(cfg.can_see_others),
             "configured": {"jellyfin": True, "tmdb": bool(cfg.tmdb_key)},
         }
 
@@ -59,13 +70,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def api_wrapped(user: str | None = None, period: str | None = None) -> JSONResponse:
         cfg = configure()
         st = store()
-        users = {u.name.lower(): u for u in st.users()}
-        chosen = users.get((user or "alex").lower())
+        all_users = st.users()
+        users = {u.name.lower(): u for u in all_users}
+        chosen = users.get((user or default_user_name(all_users, cfg.can_see_others)).lower())
         if not chosen:
             raise HTTPException(404, f"unknown user {user}")
+
+        show_others = can_see_others(chosen.name, cfg.can_see_others)
         year = period or str(max((p.at.year for p in st.plays()), default=2025))
         try:
-            payload = wrapped(st, chosen.id, year, cfg.tz)
+            payload = wrapped(st, chosen.id, year, cfg.tz, show_others=show_others)
         except Exception as exc:  # surface a readable error instead of a stack trace in the page
             raise HTTPException(400, str(exc)) from exc
         return JSONResponse(payload)
