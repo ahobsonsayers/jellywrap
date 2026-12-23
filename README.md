@@ -6,7 +6,7 @@ share the images with that person. They never need to open the app.
 
 It reads the Playback Reporting plugin through a Jellyfin admin API key, corrects
 the watch times, and compares the selected person with everyone else on the
-server. Other accounts are masked.
+server. Other accounts get stable aliased names.
 
 ![Two synthetic Jellywrap cards for a demo viewer](docs/demo.png)
 
@@ -26,10 +26,11 @@ the server owner should run it.
 Pick a user and a period, then click **Export pack** to download a zip of 16
 PNGs at 2160×2700. Send the zip to the person whose cards they are.
 
-By default each user's cards show only their own stats, and the picker lists only
-them. To make full packs with the server comparisons, set
-`JELLYWRAP_CAN_SEE_OTHERS` to `*`, or list the usernames you want to have full
-cards. The app has no login, so keep it local and share only the exported images.
+Other users are always included in the server stats under stable aliased names,
+for example `Amber Otter`. By default the picker lists only the selected user. Set
+`JELLYWRAP_CAN_SEE_OTHERS` to `*`, or list the usernames you want to let pick
+other users, to show everyone in the picker. The app has no login, so keep it
+local and share only the exported images.
 
 ## Configuration
 

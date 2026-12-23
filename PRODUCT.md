@@ -52,17 +52,17 @@ because any one may be posted alone.
 
 Constraints: read-only against Jellyfin. No accounts, no hosting, no auth. No
 music, books, or podcasts — the data contains only films and episodes. The
-period dropdown defaults to the current year. `JELLYWRAP_CAN_SEE_OTHERS` controls
-which users see other users in stats and the picker; unlisted users see only
-themselves. A pack for someone else swaps the displayed username and leaves
-`You` alone.
+period dropdown defaults to the current year. Server stats always include other
+users under aliased names. `JELLYWRAP_CAN_SEE_OTHERS` controls who can pick other
+users in the picker. A pack for someone else swaps the displayed username and
+leaves `You` alone.
 
 ## Brand Commitments
 
-Name: jellywrap. Voice: plain, factual, British spelling, no hype and no
+Name: Jellywrap. Voice: plain, factual, British spelling, no hype and no
 superlatives the data cannot support. Only the operator and the pack's own owner are
-ever named; every other account appears as its first and last character with
-three asterisks between them.
+ever named; every other account appears under a stable two-word alias such as
+Amber Otter.
 
 ## Evidence on Hand
 

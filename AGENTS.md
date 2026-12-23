@@ -37,9 +37,8 @@ node --check src/jellywrap/web/app.js
 - Counts are uniques: distinct films, distinct episodes, distinct people. Only card 12's second bar counts plays, and it says so.
 - Rank shows by episode count, never by time. Hours belong to the whole year of TV, not to one series.
 - Films are counted as films, or by total hours across all films. Ranking one film against another by time is allowed.
-- Other users are masked to two letters each end (`al***ex`). The selected user is "You" in accent colour.
-- `JELLYWRAP_CAN_SEE_OTHERS` lists the usernames who can see other users in stats and the picker. `*` means everyone, empty means no one. Default picker user is the first listed user present, else the first cached user.
-- `wrapped()` returns `show_others`. When false, the frontend hides or rewords every cross-user claim and card: hero share, server total, genres average, clock average, all films, all shows, and viewing twin.
+- Other users appear as stable two-word aliases generated from their user id, for example `Amber Otter`. The selected user is "You" in accent colour.
+- `JELLYWRAP_CAN_SEE_OTHERS` lists the usernames who can pick other users in the picker. `*` means everyone, empty means no one. Server stats always include other users under aliased names. Default picker user is the first listed user present, else the first cached user.
 - The personality on card 15 comes from the viewing age band, not from what the viewer watched. Three characters per band, picked by a stable hash of the user id.
 - Every card sentence is computed from stats. No hand-written claims about a person.
 
@@ -50,7 +49,7 @@ node --check src/jellywrap/web/app.js
 - Gradient text needs `padding-bottom` or descenders (j, g, y) are clipped.
 - `TOTAL = 16` in `app.js` drives the `NN / 16` stamp; adding a card means bumping it and the indices in the `render()` array.
 - The picker uses `meta.can_see_others` to decide whether to list all users or only the selected one. The selected user follows `?user=` when present, else `meta.default_user`.
-- There is no login. `JELLYWRAP_CAN_SEE_OTHERS` is a visibility rule, not authentication.
+- There is no login. `JELLYWRAP_CAN_SEE_OTHERS` is a picker visibility rule, not authentication.
 
 ## Config
 
