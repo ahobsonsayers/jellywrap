@@ -24,13 +24,12 @@ uv run jellywrap serve  # http://127.0.0.1:8000
 the server owner should run it.
 
 Pick a user and a period, then click **Export pack** to download a zip of 16
-PNGs at 2160×2700. Send the zip to the person whose cards they are.
+PNGs at 2160×2700. Send the zip to the person those cards are for.
 
 Other users are always included in the server stats under stable aliased names,
 for example `Amber Otter`. By default the picker lists only the selected user. Set
-`JELLYWRAP_CAN_SEE_OTHERS` to `*`, or list the usernames you want to let pick
-other users, to show everyone in the picker. The app has no login, so keep it
-local and share only the exported images.
+`JELLYWRAP_CAN_SEE_OTHERS` to `*` for everyone, or to a list of usernames who may
+pick other users. Keep the app local and share only the exported images.
 
 ## Configuration
 
