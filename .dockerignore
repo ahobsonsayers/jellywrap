@@ -1,0 +1,24 @@
+# Ignore certain directories
+.github/
+.git/
+.venv/
+.pytest_cache/
+.ruff_cache/
+__pycache__/
+data/
+
+# Ignore certain files
+.dockerignore
+.env
+.envrc
+.gitignore
+.secrets
+
+*.py[codz]
+*.secrets
+*.md
+!README.md
+
+compose.yaml
+Dockerfile
+Taskfile.yaml

@@ -1,0 +1,33 @@
+name: Main
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: Lint
+    uses: ahobsonsayers/github-workflows/.github/workflows/python-lint.yaml@main
+
+  test:
+    name: Test
+    uses: ahobsonsayers/github-workflows/.github/workflows/python-test.yaml@main
+
+  build-push:
+    name: Build and Push
+    needs: [lint, test]
+    permissions:
+      contents: read
+      packages: write
+    uses: ahobsonsayers/github-workflows/.github/workflows/docker-build-push.yaml@main
+    secrets: inherit
+    with:
+      image-registry: ghcr.io
+      image-name: ahobsonsayers/jellywrap
+      image-tags: |
+        develop
+        ${{ github.sha }}
