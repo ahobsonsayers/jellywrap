@@ -27,7 +27,7 @@ class Jellyfin:
         self._client = client or httpx.Client(base_url=url.rstrip("/"), timeout=120)
         self._client.headers["Authorization"] = f'MediaBrowser Token="{key}"'
 
-    def _get(self, path: str, **params: Any) -> dict[str, Any]:
+    def _get(self, path: str, **params: Any) -> Any:
         response = self._client.get(path, params=params)
         if response.status_code >= 400:
             raise JellyfinError(f"GET {path} -> {response.status_code}")
@@ -93,7 +93,12 @@ class Jellyfin:
             fields="IndexNumber,ParentIndexNumber",
         )
         return [
-            {"id": raw["Id"], "season": raw["ParentIndexNumber"], "episode": raw["IndexNumber"], "title": raw.get("Name", "")}
+            {
+                "id": raw["Id"],
+                "season": raw["ParentIndexNumber"],
+                "episode": raw["IndexNumber"],
+                "title": raw.get("Name", ""),
+            }
             for raw in body.get("Items", [])
             if raw.get("ParentIndexNumber") is not None and raw.get("IndexNumber") is not None
         ]
