@@ -67,7 +67,9 @@ A card that counts repeat plays says so.
 
 ```bash
 uv run pytest -q
-uv run ruff check src tests
+uv run ruff check .
+uv run ruff format --check .
+uv run ty check .
 ```
 
 - `src/jellywrap/viewings.py`: the viewing rule, the only place durations are decided

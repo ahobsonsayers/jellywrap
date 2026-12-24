@@ -10,8 +10,9 @@ uv sync
 uv run jellywrap ingest              # rebuilds data/cache.db over the admin API
 uv run jellywrap serve --port 8899   # port 8000 is free; 8765 is another service
 uv run pytest -q
-uv run ruff check src tests
-node --check src/jellywrap/web/app.js
+uv run ruff check .
+uv run ruff format --check .
+uv run ty check .
 ```
 
 `?user=<name>&period=YYYY&only=N` on the page renders one user, one year, one card — that is how cards are screenshotted.
@@ -50,6 +51,10 @@ node --check src/jellywrap/web/app.js
 - `TOTAL = 16` in `app.js` drives the `NN / 16` stamp; adding a card means bumping it and the indices in the `render()` array.
 - The picker uses `meta.can_see_others` to decide whether to list all users or only the selected one. The selected user follows `?user=` when present, else `meta.default_user`.
 - There is no login. `JELLYWRAP_CAN_SEE_OTHERS` is a picker visibility rule, not authentication.
+
+## CI
+
+- CI calls reusable workflows from `ahobsonsayers/github-workflows`. PR runs lint and test. Main pushes `develop` and the commit sha to GHCR. Release promotes the sha image to `latest` and the release tag.
 
 ## Config
 
