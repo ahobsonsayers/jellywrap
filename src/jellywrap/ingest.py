@@ -49,9 +49,7 @@ def ingest(
     # an id, and without an id the card has no poster. Look those few up by name.
     known = {item.series_name for item in items.values() if item.series_name}
     orphans = {
-        match["series"]
-        for p in plays
-        if p.item_type == "Episode" and (match := EPISODE_NAME.match(p.item_name))
+        match["series"] for p in plays if p.item_type == "Episode" and (match := EPISODE_NAME.match(p.item_name))
     } - known
     series_ids = {}
     for name in sorted(orphans):

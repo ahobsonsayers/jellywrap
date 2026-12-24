@@ -287,7 +287,9 @@ def test_bookends_are_the_first_film_and_the_first_show(tmp_path):
     plays = [
         Play(datetime(2026, 2, 1, tzinfo=UTC), "u1", "a", "Movie", "Heat", "Kodi", "TV", 6000, None),
         Play(datetime(2026, 9, 1, tzinfo=UTC), "u1", "b", "Movie", "Alien", "Kodi", "TV", 6000, None),
-        Play(datetime(2026, 1, 3, tzinfo=UTC), "u1", "e", "Episode", "Ghosts - s01e01 - Pilot", "Kodi", "TV", 1800, None),
+        Play(
+            datetime(2026, 1, 3, tzinfo=UTC), "u1", "e", "Episode", "Ghosts - s01e01 - Pilot", "Kodi", "TV", 1800, None
+        ),
     ]
     store.replace(plays, [User("u1", "alex")], library, {})
     ends = wrapped(store, "u1", "2026")["cards"]["bookends"]
@@ -366,7 +368,9 @@ def test_the_split_always_adds_up(tmp_path):
     }
     plays = [
         Play(datetime(2026, 3, 1, tzinfo=UTC), "u1", "f1", "Movie", "Flow", "Kodi", "TV", 5760, 6000),
-        Play(datetime(2026, 3, 2, tzinfo=UTC), "u1", "e1", "Episode", "Girls - s01e01 - Pilot", "Kodi", "TV", 5760, 6000),
+        Play(
+            datetime(2026, 3, 2, tzinfo=UTC), "u1", "e1", "Episode", "Girls - s01e01 - Pilot", "Kodi", "TV", 5760, 6000
+        ),
     ]
     store.replace(plays, [User("u1", "alex")], library, {})
     cards = wrapped(store, "u1", "2026")["cards"]

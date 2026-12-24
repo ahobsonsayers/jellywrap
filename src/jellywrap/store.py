@@ -147,9 +147,9 @@ class Store:
                 year=r["year"],
                 genres=tuple(json.loads(r["genres"] or "[]")),
                 people=tuple(
-                (p[0], p[1], p[2] if len(p) > 2 else "", p[3] if len(p) > 3 else "")
-                for p in json.loads(r["people"] or "[]")
-            ),
+                    (p[0], p[1], p[2] if len(p) > 2 else "", p[3] if len(p) > 3 else "")
+                    for p in json.loads(r["people"] or "[]")
+                ),
                 resolved=bool(r["resolved"]),
             )
             for r in rows
