@@ -1,0 +1,36 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Branch, tag or commit hash
+        type: string
+        required: true
+        default: main
+      fallback-bump:
+        description: Fallback Version Bump (if none found in commit messages)
+        type: choice
+        options:
+          - major
+          - minor
+          - patch
+        required: false
+        default: patch
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: Release
+    permissions:
+      contents: write
+      packages: write
+    uses: ahobsonsayers/github-workflows/.github/workflows/release.yaml@main
+    secrets: inherit
+    with:
+      commit: ${{ inputs.commit }}
+      fallback-bump: ${{ inputs.fallback-bump }}
+      image-registry: ghcr.io
+      image-name: ahobsonsayers/jellywrap
